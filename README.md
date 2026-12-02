@@ -1,4 +1,4 @@
-# PRINTER-TAB 0.6.0
+# PRINTER-TAB 0.6.1
 
 Aplicaciones gestionadas, desarrolladas y administradas por **Área de TI GMP · [sistemas@grupomipan.com](mailto:sistemas@grupomipan.com)**.
 
@@ -8,8 +8,8 @@ Servidor central de administración, agentes Windows y APK Android. El correo id
 
 Los archivos están en [Releases](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases):
 
-- **PRINTER-TAB-Instalador-0.6.0.exe**: Windows x64. Incluye Python, las librerías, panel gráfico, icono y motor de impresión. No requiere instalar Python o Docker por separado. Se instala en las PCs cliente y, si se utiliza una PC Windows como servidor, en ella también.
-- **PRINTER-TAB-Android-0.6.0.apk**: Android 8 o posterior para tablets y celulares. Se instala encima de la APK anterior con la misma firma y el paquete `com.jad.print` para conservar la vinculación.
+- **PRINTER-TAB-Instalador-0.6.1.exe**: Windows x64. Incluye Python, las librerías, panel gráfico, icono y motor de impresión. No requiere instalar Python o Docker por separado. Se instala en las PCs cliente y, si se utiliza una PC Windows como servidor, en ella también.
+- **PRINTER-TAB-Android-0.6.1.apk**: Android 8 o posterior para tablets y celulares. Se instala encima de la APK anterior con la misma firma y el paquete `com.jad.print` para conservar la vinculación.
 
 El instalador Windows todavía no tiene certificado de firma de editor. La APK está firmada para instalación directa, fuera de Play Store. La versión es inicial y requiere validar la impresión física en los modelos concretos de impresora.
 
@@ -68,6 +68,14 @@ Si prefieres empezar sin conservar la cuenta anterior, usa **Cambiar servidor / 
 6. En cada PC con impresoras instala antes su controlador de Windows y pulsa **Compartir impresoras**. Inicia su agente de impresión. El servidor, si también tiene impresoras, debe registrarse como una PC con su propio código de PC.
 7. En la consola, dentro de cada PC, decide cuáles impresoras quedan habilitadas para compartir. Después, en **Asignar impresoras a PCs y móviles**, marca las que puede utilizar cada equipo y guarda. Los permisos se comprueban en el servidor.
 8. En Android pulsa **Activar impresión de Android** y habilita **PRINTER-TAB** una sola vez. Después utiliza **Imprimir** desde Chrome u otra aplicación compatible: abre **Todas las impresoras** y elige **PC · impresora**. No necesitas abrir la APK para cada trabajo. La APK también permite elegir un archivo o recibir PDF/imagen mediante Compartir. El EXE tiene **Imprimir archivo** para enviar documentos a impresoras de otra PC. Cada equipo ve únicamente sus impresoras autorizadas.
+
+## Sucursales y áreas desde la consola web
+
+En **Asignar impresoras a PCs y móviles**, abre un equipo y elige su sucursal: **EJIDOS, SAN PABLO, EJE8 o CUAUTITLAN**. Captura **ÁREA** manualmente (hasta 80 caracteres) y pulsa **Guardar sucursal y área**. También puedes editar ambos datos desde Inventario. Los equipos existentes comienzan en **Sin sucursal**, con el área vacía.
+
+Para mover varios equipos juntos, marca **Seleccionar para asignar sucursal** dentro de sus tarjetas, elige la sucursal en el control superior y pulsa **Asignar sucursal a seleccionados**. Esta acción conserva el área de cada equipo. Las secciones Computadoras y Asignar impresoras agrupan los equipos por sucursal en bloques contraíbles.
+
+El inventario muestra Sucursal y Área, permite filtrar por sucursal y exporta ambas columnas en las hojas Equipos y Componentes del Excel completo. Ambos datos permanecen en el servidor, sobreviven a auditorías y se incluyen en los respaldos. Cambiar la sucursal no cambia los permisos de impresión. Solo el administrador puede editar estos campos desde la consola web; no se capturan en el panel Windows. Actualiza el servidor a 0.6.1 y recarga la consola; no necesitas volver a registrar equipos.
 
 ## Consola con secciones contraíbles
 

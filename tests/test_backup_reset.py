@@ -38,6 +38,7 @@ class BackupResetTest(unittest.TestCase):
         with self.assertRaises(ValueError):reset.reset_local(self.root,'all','RESTABLECER')
         self.assertTrue((self.home/'agent').exists())
     def test_export_restore_preserves_account_and_inventory_disables_old_clients(self):
+        self.s.assign_branch([self.pc['id']],'EJIDOS','Sistemas')
         self.s.save_inventory(self.pc['id'],{'platform':'Windows','summary':{'model':'Synthetic'},'components':[]})
         with self.s.db() as db:
             db.execute("INSERT INTO sessions VALUES('test-session',9999999999)")
@@ -49,6 +50,7 @@ class BackupResetTest(unittest.TestCase):
         reset.reset_local(self.home,'all','RESTABLECER')
         backup.restore_file(self.home,portable,'RESTAURAR')
         restored=Service(self.home/'hub');self.assertEqual('demo@example.test',restored.owner_email())
+        self.assertEqual(('EJIDOS','Sistemas'),(restored.inventory_list()[0]['branch'],restored.inventory_list()[0]['area']))
         with restored.db() as db:
             self.assertEqual(0,db.execute('SELECT enabled FROM devices').fetchone()[0])
             self.assertEqual(0,db.execute('SELECT count(*) FROM grants').fetchone()[0])

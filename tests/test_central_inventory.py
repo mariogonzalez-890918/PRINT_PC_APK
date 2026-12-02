@@ -1,5 +1,5 @@
 import base64
-from contextlib import redirect_stdout
+from contextlib import redirect_stdout,closing
 import io
 import json
 import os
@@ -47,6 +47,55 @@ class CentralTest(unittest.TestCase):
         try:
             with urllib.request.urlopen(req,timeout=5) as response:return response.read() if binary else json.load(response)
         except urllib.error.HTTPError as error:error.close();raise
+
+    def test_branch_bulk_assignment_area_permissions_and_inventory_excel(self):
+        ids=[self.pc1['id'],self.pc2['id'],self.mobile['id']]
+        self.req('admin/device/branch',{'devices':[ids[0]],'branch':'EJIDOS','area':'Ventas'})
+        self.req('admin/device/branch',{'devices':ids,'branch':'SAN PABLO'})
+        state={d['id']:d for d in self.req('admin/state')['devices']}
+        self.assertEqual({'SAN PABLO'},{state[d]['branch'] for d in ids})
+        self.assertEqual('Ventas',state[ids[0]]['area'])
+        self.req('pc/heartbeat',{'printers':['Epson']},self.pc1['token'])
+        self.s.save_inventory(ids[0],{'platform':'Windows','summary':{},'components':[{'category':'RAM','data':{'Tipo':'DDR4'}}]})
+        self.req('admin/device/branch',{'devices':[ids[0]],'branch':'CUAUTITLAN','area':'=1+1'})
+        with self.assertRaises(urllib.error.HTTPError):
+            self.req('admin/device/branch',{'devices':ids,'branch':'EJE8'},self.mobile['token'])
+        restored={d['id']:d for d in Service(self.tmp.name).inventory_list()}
+        self.assertEqual(('CUAUTITLAN','=1+1'),(restored[ids[0]]['branch'],restored[ids[0]]['area']))
+        workbook=load_workbook(io.BytesIO(self.req('admin/inventory.xlsx',binary=True)))
+        for sheet in workbook:
+            headers=[c.value for c in sheet[1]]
+            branch=headers.index('Sucursal');area=headers.index('Área')
+            row=next(r for r in sheet.iter_rows(min_row=2) if r[0].value=='PC1')
+            self.assertEqual('CUAUTITLAN',row[branch].value)
+            self.assertEqual('=1+1',row[area].value);self.assertEqual('s',row[area].data_type)
+        self.req('admin/device/branch',{'devices':[ids[0]],'branch':'','area':''})
+        item=next(d for d in self.s.inventory_list() if d['id']==ids[0])
+        self.assertEqual(('',''),(item['branch'],item['area']))
+
+    def test_branch_validation_is_atomic_and_existing_permissions_unchanged(self):
+        self.req('admin/grants',{'tablet':self.pc1['id'],'printers':[self.printer]})
+        for body in [
+            {'devices':[self.pc1['id'],'missing'],'branch':'EJIDOS'},
+            {'devices':[self.pc1['id']],'branch':'Otro'},
+            {'devices':[self.pc1['id']],'branch':'EJIDOS','area':'a'*81},
+            {'devices':[self.pc1['id']],'branch':'EJIDOS','area':'bad\narea'},
+            {'devices':[],'branch':'EJIDOS'}]:
+            with self.assertRaises(urllib.error.HTTPError):self.req('admin/device/branch',body)
+        row=next(d for d in self.req('admin/state')['devices'] if d['id']==self.pc1['id'])
+        self.assertEqual('',row['branch']);self.assertEqual('',row['area'])
+        self.assertEqual([self.printer],[p['id'] for p in self.s.printer_list(self.pc1['id'])])
+
+    def test_old_device_schema_migrates_without_losing_tokens_or_grants(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as folder:
+            with closing(sqlite3.connect(Path(folder)/'hub.sqlite3')) as db,db:
+                db.execute('CREATE TABLE devices(id TEXT PRIMARY KEY,name TEXT,role TEXT,token TEXT UNIQUE,enabled INTEGER DEFAULT 1,seen REAL DEFAULT 0)')
+                db.execute("INSERT INTO devices VALUES('old','Old PC','pc','original-token',1,123)")
+            migrated=Service(folder)
+            item=migrated.inventory_list()[0]
+            self.assertEqual(('old','',''),(item['id'],item['branch'],item['area']))
+            with migrated.db() as db:self.assertEqual('original-token',db.execute('SELECT token FROM devices').fetchone()[0])
 
     def test_registration_email_code_without_ip_entry_and_single_use(self):
         with patch.dict(os.environ,{'PRINTER_TAB_PUBLIC_URL':self.url}):

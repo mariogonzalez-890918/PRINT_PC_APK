@@ -41,6 +41,29 @@ function organizeSections(){
  for(const link of document.querySelectorAll('a[href^="#"]'))link.addEventListener('click',()=>setTimeout(revealAnchor,0));
  window.addEventListener('hashchange',revealAnchor);
 }
+const BRANCHES=['EJIDOS','SAN PABLO','EJE8','CUAUTITLAN'];
+function branchInput(labelText){
+ const label=el('label',labelText),input=el('select');const empty=el('option','Sin sucursal');empty.value='';input.append(empty);for(const name of BRANCHES){const option=el('option',name);option.value=name;input.append(option);}label.append(input);return {label,input};
+}
+function branchEditor(d){
+ const box=el('div'),field=branchInput('Sucursal');field.input.value=d.branch||'';field.input.setAttribute('aria-label','Sucursal de '+d.name);
+ const areaLabel=el('label','ÁREA'),area=el('input');area.type='text';area.maxLength=80;area.value=d.area||'';area.placeholder='Captura manual, por ejemplo: Ventas';area.setAttribute('aria-label','Área de '+d.name);areaLabel.append(area);
+ const save=el('button','Guardar sucursal y área','secondary');save.onclick=safely(async()=>{await api('admin/device/branch',{devices:[d.id],branch:field.input.value,area:area.value});await refresh();message('Sucursal y área guardadas para '+d.name+'.');});box.append(field.label,areaLabel,save);return box;
+}
+function branchGroup(container,branch){
+ const key=branch||'',found=[...container.children].find(n=>n.dataset.branch===key);if(found)return found.querySelector('.branch-grid');
+ const details=el('details',undefined,'branch-group'),summary=el('summary'),grid=el('div',undefined,'grid branch-grid');details.dataset.branch=key;summary.append(el('span',branch||'Sin sucursal'),el('span','0 equipos','badge'));details.append(summary,grid);rememberFold(details,container.id+':branch:'+key,true);container.append(details);return grid;
+}
+function countBranchGroups(container){for(const group of container.children){const grid=group.querySelector('.branch-grid');if(grid)group.querySelector('.badge').textContent=grid.children.length+' equipo(s)';}}
+function setupBranches(){
+ const style=el('style',`.branch-group{grid-column:1/-1;border:1px solid #dce5ee;border-radius:12px;background:#f8fafd;margin:0}.branch-group>summary{padding:14px 16px;cursor:pointer;font-size:18px;font-weight:650}.branch-group>summary .badge{margin-left:12px}.branch-grid{padding:14px;align-items:start}.branch-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:18px}.branch-toolbar label{min-width:220px;margin:0}.branch-toolbar input{margin-bottom:0}.branch-toolbar select{display:block;width:100%;margin-top:6px}.fold-body label>select{display:block;width:100%;margin-top:6px}.branch-select{display:flex;align-items:center;gap:8px}.branch-select input{width:auto}.branch-group[open]>summary{border-bottom:1px solid #dce5ee}`);document.head.append(style);
+
+ const toolbar=el('div',undefined,'branch-toolbar'),field=branchInput('Sucursal para los equipos seleccionados');field.input.id='bulkBranch';const save=el('button','Asignar sucursal a seleccionados');save.onclick=safely(async()=>{
+  const ids=[...$('tablets').querySelectorAll('input[data-branch-device]:checked')].map(c=>c.dataset.branchDevice);if(!ids.length)throw Error('Selecciona al menos un equipo dentro de su tarjeta.');
+  await api('admin/device/branch',{devices:ids,branch:field.input.value});await refresh();message('Sucursal actualizada en '+ids.length+' equipo(s).');
+ });toolbar.append(field.label,save);$('tablets').before(toolbar,el('p','Selecciona equipos dentro de sus tarjetas para asignarlos juntos. Elige Sin sucursal para quitarla. La asignación en grupo conserva el área de cada equipo.','muted'));
+ const filterLabel=el('label','Filtrar inventario por sucursal'),filter=el('select');filter.id='inventoryBranch';filter.onchange=safely(refreshInventory);filterLabel.append(filter);$('inventoryRows').closest('.scroll').before(filterLabel);
+}
 function toggleDevice(d){const b=el('button',d.enabled?'Desactivar':'Reactivar','secondary');b.onclick=safely(async()=>{await api('admin/device',{id:d.id,enabled:!d.enabled});await refresh();});return b;}
 function deleteDevice(d){const b=el('button','Eliminar equipo','secondary');b.style.color='#a21d26';b.onclick=safely(async()=>{
  if(!confirm('¿Eliminar definitivamente '+d.name+'?\n\nSe retirarán su vinculación, inventario, impresoras publicadas y permisos. Los trabajos en espera se cancelarán; el historial de impresión se conservará. Para volver a usarlo necesitarás registrarlo con un código nuevo.'))return;
@@ -52,24 +75,27 @@ async function refresh(){
  $('serviceUrl').value=data.service_url||'';
  $('printerStatus').textContent=data.printers.length?data.printers.length+' impresora(s) registradas. Controla cuáles se comparten y a qué equipos.':'Une las PCs con correo y código de registro; después pulsa Compartir impresoras en cada EXE.';
  const devices=new Map(data.devices.map(d=>[d.id,d]));
+ data.devices.sort((a,b)=>(a.branch||'\uffff').localeCompare(b.branch||'\uffff','es')||a.name.localeCompare(b.name,'es'));
  $('pcs').replaceChildren();$('tablets').replaceChildren();$('jobs').replaceChildren();
  for(const d of data.devices){
   if(d.role==='pc'){
    const online=d.enabled&&Date.now()/1000-d.seen<45;
-   const panel=deviceFold(d.name,'pc:'+d.id,!d.enabled?'Desactivada':online?'Conectada':'Sin conexión'),card=panel.card,content=panel.body;
+   const panel=deviceFold(d.name+(d.area?' · '+d.area:''),'pc:'+d.id,!d.enabled?'Desactivada':online?'Conectada':'Sin conexión'),card=panel.card,content=panel.body;
    const report=(data.printer_reports||[]).find(r=>r.device===d.id);if(report?.warning)content.append(el('p','Impresoras de esta PC: '+report.warning,'muted'));
    for(const p of data.printers.filter(p=>p.pc===d.id)){
     const label=el('label',undefined,'check'),cb=el('input');cb.type='checkbox';cb.checked=p.shared!==0;
     label.append(cb,document.createTextNode('Compartir '+p.name+(p.available?'':' · no disponible')));content.append(label);
     cb.onchange=async()=>{const requested=cb.checked;cb.disabled=true;try{await api('admin/printer-sharing',{printer:p.id,enabled:requested});p.shared=requested?1:0;message(p.name+(requested?' habilitada para compartir.':' deshabilitada para compartir.'));}catch(error){cb.checked=!requested;message(error.message);}finally{cb.disabled=false;}};
    }
-   content.append(toggleDevice(d));if(!d.enabled)content.append(deleteDevice(d));$('pcs').append(card);
+   content.append(toggleDevice(d));if(!d.enabled)content.append(deleteDevice(d));content.append(branchEditor(d));branchGroup($('pcs'),d.branch).append(card);
   }
-  const assigned=data.grants.filter(g=>g.tablet===d.id).length,panel=deviceFold((d.role==='pc'?'PC · ':'Móvil · ')+d.name,'receiver:'+d.id,(d.enabled?'Registrado':'Desactivado')+' · '+assigned+' asignada(s)'),receiver=panel.body;
-  for(const p of data.printers){const label=el('label',undefined,'check'),cb=el('input');cb.type='checkbox';cb.value=p.id;cb.checked=data.grants.some(g=>g.tablet===d.id&&g.printer===p.id);label.append(cb,document.createTextNode((devices.get(p.pc)?.name||'PC')+' · '+p.name+(p.shared===0?' · compartición desactivada':'')));receiver.append(label);}
+  const assigned=data.grants.filter(g=>g.tablet===d.id).length,panel=deviceFold((d.role==='pc'?'PC · ':'Móvil · ')+d.name+(d.area?' · '+d.area:''),'receiver:'+d.id,(d.enabled?'Registrado':'Desactivado')+' · '+assigned+' asignada(s)'),receiver=panel.body;
+  const select=el('label','Seleccionar para asignar sucursal', 'branch-select'),selection=el('input');selection.type='checkbox';selection.dataset.branchDevice=d.id;selection.setAttribute('aria-label','Seleccionar '+d.name+' para sucursal');select.prepend(selection);receiver.append(select,branchEditor(d));
+  for(const p of data.printers){const label=el('label',undefined,'check'),cb=el('input');cb.type='checkbox';cb.dataset.printer='1';cb.value=p.id;cb.checked=data.grants.some(g=>g.tablet===d.id&&g.printer===p.id);label.append(cb,document.createTextNode((devices.get(p.pc)?.name||'PC')+' · '+p.name+(p.shared===0?' · compartición desactivada':'')));receiver.append(label);}
   if(!data.printers.length)receiver.append(el('p','No hay impresoras publicadas todavía.','muted'));
-  const save=el('button','Guardar asignación');save.onclick=safely(async()=>{const selected=[...receiver.querySelectorAll('input:checked')].map(c=>c.value);await api('admin/grants',{tablet:d.id,printers:selected});panel.summary.querySelector('.badge').textContent=(d.enabled?'Registrado':'Desactivado')+' · '+selected.length+' asignada(s)';message('Asignación guardada para '+d.name+'.');});receiver.append(save);if(d.role!=='pc')receiver.append(toggleDevice(d));if(!d.enabled)receiver.append(deleteDevice(d));$('tablets').append(panel.card);
+  const save=el('button','Guardar asignación');save.onclick=safely(async()=>{const selected=[...receiver.querySelectorAll('input[data-printer]:checked')].map(c=>c.value);await api('admin/grants',{tablet:d.id,printers:selected});panel.summary.querySelector('.badge').textContent=(d.enabled?'Registrado':'Desactivado')+' · '+selected.length+' asignada(s)';message('Asignación guardada para '+d.name+'.');});receiver.append(save);if(d.role!=='pc')receiver.append(toggleDevice(d));if(!d.enabled)receiver.append(deleteDevice(d));branchGroup($('tablets'),d.branch).append(panel.card);
  }
+ countBranchGroups($('pcs'));countBranchGroups($('tablets'));
  if(!$('pcs').children.length)$('pcs').append(el('p','Genera un código de PC y únela con su correo.','muted'));
  if(!$('tablets').children.length)$('tablets').append(el('p','Todavía no hay equipos registrados.','muted'));
  const names={queued:'En espera',claimed:'Entregado a PC · sin confirmar',submitted:'Enviado a Windows',error:'Error',unknown:'Resultado incierto · revisar'};
@@ -79,17 +105,21 @@ async function refresh(){
 }
 async function refreshInventory(){
  const data=await api('admin/inventory');$('inventoryRows').replaceChildren();
+ const filter=$('inventoryBranch'),previous=filter.options.length?filter.value:'*',all=el('option','Todas las sucursales');all.value='*';filter.replaceChildren(all);
+ for(const branch of [...new Set(data.devices.map(d=>d.branch||''))].sort((a,b)=>a.localeCompare(b,'es'))){const option=el('option',branch||'Sin sucursal');option.value=branch;filter.append(option);}
+ filter.value=[...filter.options].some(o=>o.value===previous)?previous:'*';
  for(const d of data.devices){
+  if(filter.value!=='*'&&(d.branch||'')!==filter.value)continue;
   const snapshot=d.inventory||{},summary=snapshot.summary||{},row=el('tr');
   const old=snapshot.platform==='Windows'&&(!snapshot.schema_version||snapshot.schema_version<2);
   const field=key=>{const value=summary[key];if(value&&value!=='No disponible')return String(value);if(old)return 'Reporte anterior: actualizar agente y solicitar auditoría';if(snapshot.platform==='Android')return 'Android no permite consultar este dato';return (snapshot.field_status||{})[key]||'No disponible: consultar diagnóstico';};
-  row.append(el('td',d.name),el('td',snapshot.platform||(d.role==='pc'?'PC':'Móvil')),el('td',[summary.manufacturer,summary.model,summary.os,summary.os_version].filter(Boolean).join(' · ')));
+  row.append(el('td',d.name),el('td',d.branch||'Sin sucursal'),el('td',d.area||'—'),el('td',snapshot.platform||(d.role==='pc'?'PC':'Móvil')),el('td',[summary.manufacturer,summary.model,summary.os,summary.os_version].filter(Boolean).join(' · ')));
   const hardware=el('td');hardware.append(el('div',summary.cpu||'CPU pendiente'),el('div',summary.ram_bytes?((Number(summary.ram_bytes)/1073741824).toFixed(1)+' GB RAM'):'RAM pendiente'),el('div',summary.storage_bytes?((Number(summary.storage_bytes)/1073741824).toFixed(1)+' GB almacenamiento'):'Almacenamiento pendiente'));row.append(hardware);
   const asset=el('td');asset.append(el('div','Serie: '+field('serial_number')),el('div','Service Tag: '+field('service_tag')),el('div','Asset Tag: '+field('asset_tag')));row.append(asset);
   const types=el('td');types.append(el('div','RAM: '+field('ram_types')),el('div','Discos: '+field('disk_types')),el('div','Conexión: '+field('disk_connections')),el('div','Formato: '+field('disk_formats')));row.append(types);
   const software=el('td');software.append(el('div','Antivirus: '+field('antivirus')),el('div',field('antivirus_status')),el('div','Office: '+field('office_type')),el('div','Versión: '+field('office_version')));row.append(software);
   row.append(el('td',d.pending?'Auditoría solicitada':d.received?new Date(d.received*1000).toLocaleString('es-MX'):'Sin auditoría'));
-  const actions=el('td');const request=el('button','Solicitar auditoría');request.disabled=!d.enabled;request.onclick=safely(async()=>{await api('admin/inventory/request',{device:d.id});message('Auditoría solicitada a '+d.name+'. Se completará cuando su agente o APK esté conectado y activo.');await refreshInventory();});actions.append(request);
+  const actions=el('td');actions.append(branchEditor(d));const request=el('button','Solicitar auditoría');request.disabled=!d.enabled;request.onclick=safely(async()=>{await api('admin/inventory/request',{device:d.id});message('Auditoría solicitada a '+d.name+'. Se completará cuando su agente o APK esté conectado y activo.');await refreshInventory();});actions.append(request);
   if(d.inventory){const details=el('details');details.append(el('summary','Ver componentes / diagnóstico'));if(old)details.append(el('p','Reporte anterior a la auditoría ampliada. Actualiza el EXE del equipo e inicia impresión; enviará una auditoría nueva automáticamente.'));if(snapshot.collected_at)details.append(el('p','Recopilado: '+snapshot.collected_at+' · Agente: '+(snapshot.collector_version||'versión anterior')));for(const error of snapshot.errors||[])details.append(el('p',String(error)));const pre=el('pre',JSON.stringify(d.inventory,null,2));pre.style.whiteSpace='pre-wrap';details.append(pre);actions.append(details);}row.append(actions);$('inventoryRows').append(row);
  }
 }
@@ -121,7 +151,7 @@ $('saveIcon').onclick=safely(async()=>{
 });
 $('resetIcon').onclick=safely(async()=>{await api('admin/icon/reset',{});message('Icono original restaurado. Vuelve al panel de Windows para aplicarlo.');});
 
-organizeSections();
+organizeSections();setupBranches();
 
 $('refreshInventory').onclick=safely(refreshInventory);
 $('exportInventory').onclick=safely(async()=>{
