@@ -59,11 +59,11 @@ def main():
                 except subprocess.TimeoutExpired:lines.append('Panel sigue activo despues de 8 s. No se detuvo ni se iniciaron servicios.')
             except OSError as error:lines.append('Error al abrir el panel: '+repr(error))
     lines.append('Eventos de arranque de PRINTER-TAB (maximo 6, ultimas 24 horas):')
-    code,out,err=run([str(system/'wevtutil.exe'),'qe','Application','/q:*[System[(EventID=1000 or EventID=1001 or EventID=1026) and TimeCreated[timediff(@SystemTime) <= 86400000]]]','/rd:true','/c:150','/f:xml','/e:Events'])
+    code,out,err=run([str(system/'wevtutil.exe'),'qe','Application','/q:*[System[(EventID=1000 or EventID=1001 or EventID=1026) and TimeCreated[timediff(@SystemTime) <= 86400000]]]','/rd:true','/c:150','/f:xml','/e:Events','/uni:true'])
     if code!=0:lines.append('No se pudo consultar Application: '+text(err))
     else:
         try:
-            events=ET.fromstring(out);count=0
+            events=ET.fromstring(text(out));count=0
             for event in events:
                 content='\n'.join(value.strip() for value in event.itertext() if value.strip())
                 if 'printer-tab' not in content.casefold():continue
