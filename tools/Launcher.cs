@@ -7,16 +7,31 @@ using System.Text;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
+using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 
 class Launcher {
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int MessageBoxW(IntPtr window,string text,string title,uint flags);
     [STAThread] static void Main(string[] args) {
+        try { Run(args); }
+        catch(Exception error) { Environment.ExitCode=1;ReportStartup(error); }
+    }
+    // Keep dependency/JIT loading inside the guarded call, including constructor field initializers.
+    [MethodImpl(MethodImplOptions.NoInlining)] static void Run(string[] args) {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         if(args.Length==2&&args[0]=="--windows-queues"){Environment.ExitCode=WindowsQueueHelper.Run(args[1]);return;}
         Application.Run(new PrintPanel(args.Length>0?args[0]:""));
+    }
+    static void ReportStartup(Exception error) {
+        string path="",detail=error.ToString();
+        try {
+            string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"JADPrint","diagnostics");Directory.CreateDirectory(folder);
+            path=Path.Combine(folder,"inicio-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Process.GetCurrentProcess().Id+".txt");
+            File.WriteAllText(path,"PRINTER-TAB 0.6.2 · Error de arranque\r\nWindows: "+Environment.OSVersion+"\r\nProceso de 64 bits: "+Environment.Is64BitProcess+"\r\nCLR: "+Environment.Version+"\r\n"+detail,Encoding.UTF8);
+        } catch { path="No se pudo guardar el reporte."; }
+        try { MessageBoxW(IntPtr.Zero,"No se pudo abrir PRINTER-TAB.\r\n\r\n"+error.GetType().Name+": "+error.Message+"\r\n\r\nReporte: "+path,"PRINTER-TAB · Error de arranque",0x10); } catch { }
     }
 }
 
@@ -25,7 +40,7 @@ static class WindowsQueueHelper {
     public static int Run(string path){
         try{
             var file=new FileInfo(path);if(file.Length>1024*1024)throw new Exception("Plan de instalación demasiado grande.");
-            var serializer=new JavaScriptSerializer();var plan=serializer.Deserialize<Dictionary<string,object>>(File.ReadAllText(path,Encoding.UTF8));
+            var serializer=new JsonCodec();var plan=serializer.Deserialize<Dictionary<string,object>>(File.ReadAllText(path,Encoding.UTF8));
             string profile=Convert.ToString(plan["profile"]);if(!Regex.IsMatch(profile,"^[0-9a-f]{8}$"))throw new Exception("Perfil no válido.");
             int count=0;
             foreach(var item in (System.Collections.IEnumerable)plan["add"]){
@@ -63,7 +78,7 @@ Write-Output 'Colas PRINTER-TAB actualizadas.'
 class PrintPanel : Form {
     readonly string root=AppDomain.CurrentDomain.BaseDirectory;
     readonly string initial;
-    readonly JavaScriptSerializer json=new JavaScriptSerializer {MaxJsonLength=8000000};
+    readonly JsonCodec json=new JsonCodec {MaxJsonLength=8000000};
     Process hub,agent;
     bool working,exiting,ready;
     bool hubConfigured,agentConfigured;

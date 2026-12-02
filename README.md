@@ -1,4 +1,4 @@
-# PRINTER-TAB 0.6.1
+# PRINTER-TAB 0.6.2
 
 Aplicaciones gestionadas, desarrolladas y administradas por **Área de TI GMP · [sistemas@grupomipan.com](mailto:sistemas@grupomipan.com)**.
 
@@ -8,8 +8,8 @@ Servidor central de administración, agentes Windows y APK Android. El correo id
 
 Los archivos están en [Releases](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases):
 
-- **PRINTER-TAB-Instalador-0.6.1.exe**: Windows x64. Incluye Python, las librerías, panel gráfico, icono y motor de impresión. No requiere instalar Python o Docker por separado. Se instala en las PCs cliente y, si se utiliza una PC Windows como servidor, en ella también.
-- **PRINTER-TAB-Android-0.6.1.apk**: Android 8 o posterior para tablets y celulares. Se instala encima de la APK anterior con la misma firma y el paquete `com.jad.print` para conservar la vinculación.
+- **PRINTER-TAB-Instalador-0.6.2.exe**: Windows x64. Incluye Python, las librerías, panel gráfico, icono y motor de impresión. No requiere instalar Python o Docker por separado. Se instala en las PCs cliente y, si se utiliza una PC Windows como servidor, en ella también.
+- **PRINTER-TAB-Android-0.6.2.apk**: Android 8 o posterior para tablets y celulares. Se instala encima de la APK anterior con la misma firma y el paquete `com.jad.print` para conservar la vinculación.
 
 El instalador Windows todavía no tiene certificado de firma de editor. La APK está firmada para instalación directa, fuera de Play Store. La versión es inicial y requiere validar la impresión física en los modelos concretos de impresora.
 
@@ -177,3 +177,7 @@ Descarga **PRINTER-TAB-Diagnostico-Windows-v2.zip** de Releases, extrae todos su
 El diagnóstico v2 mantiene siempre abierta su ventana y guarda también Inicio.txt con la salida de PowerShell, aunque no pueda generar el reporte completo. Si falta el PS1 muestra que debes extraer todo el ZIP.
 
 Si PowerShell falla al cargar System.Management.Automation, usa **PRINTER-TAB-Diagnostico-Sin-PowerShell-v3.zip**: extrae todo y abre **Diagnostico-Sin-PowerShell.cmd**. Usa el runtime Python incluido y wevtutil, sin PowerShell. Si Python tampoco puede abrir, guarda Inicio.txt; de lo contrario abre Reporte.txt. No realiza reparaciones automáticas.
+
+## Arranque Windows 0.6.2
+
+El panel se compila explícitamente para x64 y ya no referencia System.Web.Extensions: la biblioteca JSON se incluye junto al EXE. El arranque captura excepciones de carga y creación de la ventana, muestra un aviso nativo y guarda el detalle en `%LOCALAPPDATA%\JADPrint\diagnostics`. Esto evita el cierre silencioso cuando la excepción puede capturarse; no repara bibliotecas de Windows dañadas ni garantiza resolver toda BadImageFormatException. Actualiza encima de la versión existente, sin restablecer los datos. La validación en el equipo Windows 10 20H2 afectado está pendiente.

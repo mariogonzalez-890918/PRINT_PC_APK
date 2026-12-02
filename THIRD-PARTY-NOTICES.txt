@@ -31,3 +31,6 @@ License in runtime/Lib/site-packages/openpyxl-3.1.5.dist-info/
 et-xmlfile 2.0.0 - MIT License
 https://foss.heptapod.net/openpyxl/et_xmlfile
 License in runtime/Lib/site-packages/et_xmlfile-2.0.0.dist-info/
+
+Newtonsoft.Json 13.0.3 (net45), MIT License, Copyright James Newton-King.
+Library and license included with the Windows installer. Package provenance and hashes: vendor/newtonsoft-json/SOURCE.txt. Full license: vendor/newtonsoft-json/LICENSE.md.
