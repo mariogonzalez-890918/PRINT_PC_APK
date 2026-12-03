@@ -8,6 +8,7 @@ Servidor central de administración, agentes Windows y APK Android. El correo id
 
 Los archivos están en [Releases](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases):
 
+- **PRINTER-TAB-Instalador-0.6.3-x86.exe**: Windows 10 de 32 bits (también puede ejecutarse en Windows x64). Incluye panel, Python, Pillow y motor PDF de 32 bits.
 - **PRINTER-TAB-Instalador-0.6.3.exe**: Windows x64. Incluye Python, las librerías, panel gráfico, icono y motor de impresión. No requiere instalar Python o Docker por separado. Se instala en las PCs cliente y, si se utiliza una PC Windows como servidor, en ella también.
 - **PRINTER-TAB-Android-0.6.3.apk**: Android 8 o posterior para tablets y celulares. Se instala encima de la APK anterior con la misma firma y el paquete `com.jad.print` para conservar la vinculación.
 
@@ -187,3 +188,7 @@ El panel se compila explícitamente para x64 y ya no referencia System.Web.Exten
 En la consola web, abre la tarjeta de un equipo en Computadoras o Asignar impresoras a PCs y móviles. Junto a Sucursal y ÁREA aparece **Usuario responsable / asignado**: escribe el nombre (hasta 120 caracteres) y pulsa **Guardar datos del equipo**. También puedes editarlo desde Inventario. Dejarlo vacío elimina la asignación manual del nombre. No crea una cuenta de acceso ni cambia los permisos de impresión.
 
 El inventario y las dos hojas del Excel incluyen este campo. Se conserva en el servidor tras nuevas auditorías, cambios de sucursal por grupo, actualizaciones y respaldos/restauraciones. Los equipos existentes empiezan con el campo vacío. Para habilitarlo actualiza el servidor a 0.6.3 y recarga la consola; los clientes no necesitan registrarse nuevamente.
+
+## Compilar Windows de 32 bits
+
+Ejecuta `python tools/prepare_x86.py` y después `powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -WindowsOnly -Architecture x86`. La preparación descarga componentes oficiales con versiones fijadas y verifica los hashes de PyPI y las cabeceras PE x86; la procedencia y SHA-256 quedan en tools/x86-components.json. No mezcles archivos de package y package-x86. El instalador x86 utiliza el mismo perfil de datos y AppId para conservar cuenta y vinculación. La impresión física y la instalación de colas IPP dependen del controlador y de las interfaces disponibles en el Windows destino.

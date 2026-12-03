@@ -1,4 +1,4 @@
-param([switch]$WindowsOnly)
+param([switch]$WindowsOnly,[ValidateSet('x64','x86')][string]$Architecture='x64')
 $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $cacheRoot = Join-Path $projectRoot '.build'
@@ -43,18 +43,29 @@ Run-Checked "$buildTools\aapt2.exe" @('dump','badging',"$distRoot\PRINTER-TAB-An
 
 }
 
-$packageRoot = Join-Path $cacheRoot 'package'
+if ($Architecture -eq 'x86') {
+    $runtimeSource=Join-Path $cacheRoot 'python-x86'
+    $sumatraSource=Join-Path $cacheRoot 'sumatra-x86'
+    $packageRoot=Join-Path $cacheRoot 'package-x86'
+    $installerName='PRINTER-TAB-Instalador-0.6.3-x86'
+} else {
+    $runtimeSource=Join-Path $cacheRoot 'python'
+    $sumatraSource=Join-Path $cacheRoot 'sumatra'
+    $packageRoot=Join-Path $cacheRoot 'package'
+    $installerName='PRINTER-TAB-Instalador-0.6.3'
+}
+if (!(Test-Path -LiteralPath (Join-Path $runtimeSource 'python.exe'))) { throw 'Falta el runtime. Para x86 ejecuta tools/prepare_x86.py primero.' }
 New-Item -ItemType Directory -Force -Path $packageRoot,(Join-Path $packageRoot 'runtime'),(Join-Path $packageRoot 'pc'),(Join-Path $packageRoot 'engine') | Out-Null
-Copy-Item -Path "$cacheRoot\python\*" -Destination "$packageRoot\runtime" -Recurse -Force
+Copy-Item -Path "$runtimeSource\*" -Destination "$packageRoot\runtime" -Recurse -Force
 # Embedded Python adds this explicit directory to sys.path for application modules.
 @('python313.zip','.','..\pc','import site') | Set-Content -LiteralPath "$packageRoot\runtime\python313._pth" -Encoding ascii
 Copy-Item -Path "$projectRoot\pc\*.py","$projectRoot\pc\*.html","$projectRoot\pc\*.js","$projectRoot\pc\*.svg","$projectRoot\pc\*.ico","$projectRoot\pc\*.png" -Destination "$packageRoot\pc" -Force
 if (Test-Path -LiteralPath "$packageRoot\JADPrint.exe") { Remove-Item -LiteralPath "$packageRoot\JADPrint.exe" -Force }
-$sumatraExe = Get-ChildItem -LiteralPath "$cacheRoot\sumatra" -Filter '*.exe' | Select-Object -First 1
+$sumatraExe = Get-ChildItem -LiteralPath $sumatraSource -Filter '*.exe' | Select-Object -First 1
 Copy-Item -LiteralPath $sumatraExe.FullName -Destination "$packageRoot\engine\SumatraPDF.exe" -Force
 Copy-Item -LiteralPath "$projectRoot\vendor\newtonsoft-json\Newtonsoft.Json.dll" -Destination "$packageRoot\Newtonsoft.Json.dll" -Force
 Copy-Item -LiteralPath "$projectRoot\vendor\newtonsoft-json\LICENSE.md" -Destination "$packageRoot\Newtonsoft.Json-LICENSE.md" -Force
-Copy-Item -LiteralPath "$cacheRoot\sumatra\COPYING" -Destination "$packageRoot\engine\COPYING" -Force
-Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe','/platform:x64','/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',"/reference:$projectRoot\vendor\newtonsoft-json\Newtonsoft.Json.dll","/win32icon:$projectRoot\pc\app.ico","/out:$packageRoot\PRINTER-TAB.exe","$projectRoot\tools\Launcher.cs","$projectRoot\tools\JsonCodec.cs")
-Run-Checked "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" @('/Q',"$projectRoot\tools\installer.iss")
-Get-FileHash -Algorithm SHA256 -LiteralPath "$distRoot\PRINTER-TAB-Android-0.6.3.apk","$distRoot\PRINTER-TAB-Instalador-0.6.3.exe" | Format-List
+Copy-Item -LiteralPath (Join-Path $sumatraSource 'COPYING') -Destination "$packageRoot\engine\COPYING" -Force
+Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture",'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',"/reference:$projectRoot\vendor\newtonsoft-json\Newtonsoft.Json.dll","/win32icon:$projectRoot\pc\app.ico","/out:$packageRoot\PRINTER-TAB.exe","$projectRoot\tools\Launcher.cs","$projectRoot\tools\JsonCodec.cs")
+Run-Checked "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" @('/Q',"/DTargetArch=$Architecture","$projectRoot\tools\installer.iss")
+Get-FileHash -Algorithm SHA256 -LiteralPath "$distRoot\PRINTER-TAB-Android-0.6.3.apk","$distRoot\$installerName.exe" | Format-List

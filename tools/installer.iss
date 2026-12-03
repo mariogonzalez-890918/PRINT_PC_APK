@@ -1,3 +1,13 @@
+#ifndef TargetArch
+  #define TargetArch "x64"
+#endif
+#if TargetArch == "x86"
+  #define PackagePath "..\.build\package-x86"
+  #define InstallerName "PRINTER-TAB-Instalador-0.6.3-x86"
+#else
+  #define PackagePath "..\.build\package"
+  #define InstallerName "PRINTER-TAB-Instalador-0.6.3"
+#endif
 [Setup]
 AppId={{35063ED7-9DB3-45CD-BE74-BFAF9F15BBE9}
 AppName=PRINTER-TAB
@@ -6,10 +16,14 @@ AppPublisher=Área de TI GMP
 DefaultDirName={localappdata}\Programs\PRINTER-TAB
 DefaultGroupName=PRINTER-TAB
 PrivilegesRequired=lowest
+#if TargetArch == "x86"
+ArchitecturesAllowed=x86compatible
+#else
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+#endif
 OutputDir=..\dist
-OutputBaseFilename=PRINTER-TAB-Instalador-0.6.3
+OutputBaseFilename={#InstallerName}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -27,7 +41,7 @@ Name: "desktopicon"; Description: "Crear acceso directo PRINTER-TAB en el escrit
 Name: "startupagent"; Description: "Iniciar el agente de impresión al entrar a Windows (después de vincular esta PC)"; Flags: unchecked
 
 [Files]
-Source: "..\.build\package\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PackagePath}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
