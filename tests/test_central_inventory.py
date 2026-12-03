@@ -73,6 +73,28 @@ class CentralTest(unittest.TestCase):
         item=next(d for d in self.s.inventory_list() if d['id']==ids[0])
         self.assertEqual(('',''),(item['branch'],item['area']))
 
+    def test_responsible_is_admin_only_persistent_and_exported_as_text(self):
+        device=self.pc1['id']
+        body={'devices':[device],'branch':'EJIDOS','area':'Sistemas','responsible':'  María López  '}
+        with self.assertRaises(urllib.error.HTTPError):self.req('admin/device/branch',body,self.mobile['token'])
+        self.req('admin/device/branch',body)
+        self.req('admin/device/branch',{'devices':[device,self.mobile['id']],'branch':'SAN PABLO'})
+        self.s.save_inventory(device,{'platform':'Windows','summary':{},'components':[{'category':'RAM','data':{'Tipo':'DDR4'}}]})
+        state=next(d for d in self.req('admin/state')['devices'] if d['id']==device)
+        self.assertEqual('María López',state['responsible']);self.assertEqual('Sistemas',state['area'])
+        for bad in ['x'*121,'bad\nname',123,{}]:
+            with self.assertRaises(urllib.error.HTTPError):self.req('admin/device/branch',dict(body,responsible=bad))
+        restarted=Service(self.tmp.name)
+        self.assertEqual('María López',next(d for d in restarted.inventory_list() if d['id']==device)['responsible'])
+        self.req('admin/device/branch',dict(body,responsible='=HYPERLINK("bad")'))
+        workbook=load_workbook(io.BytesIO(self.req('admin/inventory.xlsx',binary=True)))
+        for sheet in workbook:
+            column=[c.value for c in sheet[1]].index('Usuario responsable / asignado')
+            row=next(row for row in sheet.iter_rows(min_row=2) if row[0].value=='PC1')
+            self.assertEqual('=HYPERLINK("bad")',row[column].value);self.assertEqual('s',row[column].data_type)
+        self.req('admin/device/branch',dict(body,responsible=''))
+        self.assertEqual('',next(d for d in self.s.inventory_list() if d['id']==device)['responsible'])
+
     def test_branch_validation_is_atomic_and_existing_permissions_unchanged(self):
         self.req('admin/grants',{'tablet':self.pc1['id'],'printers':[self.printer]})
         for body in [
@@ -95,6 +117,7 @@ class CentralTest(unittest.TestCase):
             migrated=Service(folder)
             item=migrated.inventory_list()[0]
             self.assertEqual(('old','',''),(item['id'],item['branch'],item['area']))
+            self.assertEqual('',item['responsible'])
             with migrated.db() as db:self.assertEqual('original-token',db.execute('SELECT token FROM devices').fetchone()[0])
 
     def test_registration_email_code_without_ip_entry_and_single_use(self):

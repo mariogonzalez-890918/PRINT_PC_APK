@@ -48,7 +48,8 @@ function branchInput(labelText){
 function branchEditor(d){
  const box=el('div'),field=branchInput('Sucursal');field.input.value=d.branch||'';field.input.setAttribute('aria-label','Sucursal de '+d.name);
  const areaLabel=el('label','ÁREA'),area=el('input');area.type='text';area.maxLength=80;area.value=d.area||'';area.placeholder='Captura manual, por ejemplo: Ventas';area.setAttribute('aria-label','Área de '+d.name);areaLabel.append(area);
- const save=el('button','Guardar sucursal y área','secondary');save.onclick=safely(async()=>{await api('admin/device/branch',{devices:[d.id],branch:field.input.value,area:area.value});await refresh();message('Sucursal y área guardadas para '+d.name+'.');});box.append(field.label,areaLabel,save);return box;
+ const ownerLabel=el('label','Usuario responsable / asignado'),owner=el('input');owner.type='text';owner.maxLength=120;owner.value=d.responsible||'';owner.placeholder='Nombre de la persona asignada';owner.setAttribute('aria-label','Usuario responsable / asignado de '+d.name);ownerLabel.append(owner);
+ const save=el('button','Guardar datos del equipo','secondary');save.onclick=safely(async()=>{await api('admin/device/branch',{devices:[d.id],branch:field.input.value,area:area.value,responsible:owner.value});await refresh();message('Datos guardados para '+d.name+'.');});box.append(field.label,areaLabel,ownerLabel,save);return box;
 }
 function branchGroup(container,branch){
  const key=branch||'',found=[...container.children].find(n=>n.dataset.branch===key);if(found)return found.querySelector('.branch-grid');
@@ -113,7 +114,7 @@ async function refreshInventory(){
   const snapshot=d.inventory||{},summary=snapshot.summary||{},row=el('tr');
   const old=snapshot.platform==='Windows'&&(!snapshot.schema_version||snapshot.schema_version<2);
   const field=key=>{const value=summary[key];if(value&&value!=='No disponible')return String(value);if(old)return 'Reporte anterior: actualizar agente y solicitar auditoría';if(snapshot.platform==='Android')return 'Android no permite consultar este dato';return (snapshot.field_status||{})[key]||'No disponible: consultar diagnóstico';};
-  row.append(el('td',d.name),el('td',d.branch||'Sin sucursal'),el('td',d.area||'—'),el('td',snapshot.platform||(d.role==='pc'?'PC':'Móvil')),el('td',[summary.manufacturer,summary.model,summary.os,summary.os_version].filter(Boolean).join(' · ')));
+  row.append(el('td',d.name),el('td',d.branch||'Sin sucursal'),el('td',d.area||'—'),el('td',d.responsible||'Sin asignar'),el('td',snapshot.platform||(d.role==='pc'?'PC':'Móvil')),el('td',[summary.manufacturer,summary.model,summary.os,summary.os_version].filter(Boolean).join(' · ')));
   const hardware=el('td');hardware.append(el('div',summary.cpu||'CPU pendiente'),el('div',summary.ram_bytes?((Number(summary.ram_bytes)/1073741824).toFixed(1)+' GB RAM'):'RAM pendiente'),el('div',summary.storage_bytes?((Number(summary.storage_bytes)/1073741824).toFixed(1)+' GB almacenamiento'):'Almacenamiento pendiente'));row.append(hardware);
   const asset=el('td');asset.append(el('div','Serie: '+field('serial_number')),el('div','Service Tag: '+field('service_tag')),el('div','Asset Tag: '+field('asset_tag')));row.append(asset);
   const types=el('td');types.append(el('div','RAM: '+field('ram_types')),el('div','Discos: '+field('disk_types')),el('div','Conexión: '+field('disk_connections')),el('div','Formato: '+field('disk_formats')));row.append(types);

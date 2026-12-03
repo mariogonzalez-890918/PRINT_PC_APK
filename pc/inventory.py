@@ -20,14 +20,14 @@ def export_xlsx(devices):
     workbook.properties.creator='Área de TI GMP · sistemas@grupomipan.com'
     summary=workbook.active;summary.title='Equipos'
     detail=workbook.create_sheet('Componentes')
-    summary.append(['Equipo','Tipo','Sistema','Versión SO','Fabricante','Modelo','CPU','Procesadores','RAM GB','Almacenamiento GB','Recibido UTC','Estado','Número de serie','Service Tag','Asset Tag','Tipo RAM','Tipo disco','Conexión disco','Formato disco','Antivirus detectado','Producto antivirus','Estado antivirus reportado','Office detectado','Tipo / edición Office','Versión Office','Sucursal','Área'])
-    detail.append(['Equipo','Categoría','Propiedad','Valor','Sucursal','Área'])
+    summary.append(['Equipo','Tipo','Sistema','Versión SO','Fabricante','Modelo','CPU','Procesadores','RAM GB','Almacenamiento GB','Recibido UTC','Estado','Número de serie','Service Tag','Asset Tag','Tipo RAM','Tipo disco','Conexión disco','Formato disco','Antivirus detectado','Producto antivirus','Estado antivirus reportado','Office detectado','Tipo / edición Office','Versión Office','Sucursal','Área','Usuario responsable / asignado'])
+    detail.append(['Equipo','Categoría','Propiedad','Valor','Sucursal','Área','Usuario responsable / asignado'])
     def safe(value):
         if isinstance(value,(dict,list)):value=json.dumps(value,ensure_ascii=False)
         if isinstance(value,str):value=re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]','',value)[:32767]
         return value
     def append(sheet,values):
-        if sheet is detail:values=list(values)+[device.get('branch') or 'Sin sucursal',device.get('area') or '']
+        if sheet is detail:values=list(values)+[device.get('branch') or 'Sin sucursal',device.get('area') or '',device.get('responsible') or '']
         sheet.append([safe(v) for v in values])
         for cell in sheet[sheet.max_row]:
             if isinstance(cell.value,str):cell.data_type='s'
@@ -38,7 +38,7 @@ def export_xlsx(devices):
             try:return round(float(data[key])/(1024**3),2) if data.get(key) is not None else None
             except (ValueError,TypeError):return None
         received=datetime.fromtimestamp(device['received'],timezone.utc).strftime('%Y-%m-%d %H:%M:%S') if device.get('received') else ''
-        append(summary,[device['name'],inventory.get('platform',device.get('role','')),data.get('os'),data.get('os_version'),data.get('manufacturer'),data.get('model'),data.get('cpu'),data.get('processors'),gb('ram_bytes'),gb('storage_bytes'),received,'Solicitado' if device.get('pending') else 'Recibido' if inventory else 'Sin auditoría']+[data.get(k,'No disponible') for k in ('serial_number','service_tag','asset_tag','ram_types','disk_types','disk_connections','disk_formats','antivirus_presence','antivirus','antivirus_status','office_presence','office_type','office_version')]+[device.get('branch') or 'Sin sucursal',device.get('area') or ''])
+        append(summary,[device['name'],inventory.get('platform',device.get('role','')),data.get('os'),data.get('os_version'),data.get('manufacturer'),data.get('model'),data.get('cpu'),data.get('processors'),gb('ram_bytes'),gb('storage_bytes'),received,'Solicitado' if device.get('pending') else 'Recibido' if inventory else 'Sin auditoría']+[data.get(k,'No disponible') for k in ('serial_number','service_tag','asset_tag','ram_types','disk_types','disk_connections','disk_formats','antivirus_presence','antivirus','antivirus_status','office_presence','office_type','office_version')]+[device.get('branch') or 'Sin sucursal',device.get('area') or '',device.get('responsible') or ''])
         for component in inventory.get('components',[]):
             if not isinstance(component,dict):continue
             values=component.get('data') or {}

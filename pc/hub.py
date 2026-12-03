@@ -61,6 +61,8 @@ class Service:
                 db.execute("ALTER TABLE devices ADD COLUMN branch TEXT NOT NULL DEFAULT ''")
             if 'area' not in {r['name'] for r in db.execute('PRAGMA table_info(devices)')}:
                 db.execute("ALTER TABLE devices ADD COLUMN area TEXT NOT NULL DEFAULT ''")
+            if 'responsible' not in {r['name'] for r in db.execute('PRAGMA table_info(devices)')}:
+                db.execute("ALTER TABLE devices ADD COLUMN responsible TEXT NOT NULL DEFAULT ''")
 
     @contextmanager
     def db(self):
@@ -249,18 +251,20 @@ class Service:
     def inventory_list(self):
         with self.db() as db:
             result=[]
-            for row in db.execute('''SELECT d.id,d.name,d.role,d.enabled,d.branch,d.area,i.received,i.payload,
+            for row in db.execute('''SELECT d.id,d.name,d.role,d.enabled,d.branch,d.area,d.responsible,i.received,i.payload,
                 (SELECT count(*) FROM inventory_requests r WHERE r.device=d.id AND r.status='pending') AS pending
                 FROM devices d LEFT JOIN inventories i ON i.device=d.id ORDER BY d.branch COLLATE NOCASE,d.name'''):
                 item=dict(row);payload=item.pop('payload');item['inventory']=json.loads(payload) if payload else None
                 result.append(item)
             return result
 
-    def assign_branch(self, devices, branch, area=None):
+    def assign_branch(self, devices, branch, area=None, responsible=None):
         if not isinstance(branch,str) or branch.strip().upper() not in ('','EJIDOS','SAN PABLO','EJE8','CUAUTITLAN'):
             raise ValueError('Selecciona una sucursal válida.')
         if area is not None and (not isinstance(area,str) or len(area)>80 or any(ord(c)<32 or ord(c)==127 for c in area)):
             raise ValueError('El área debe tener hasta 80 caracteres, sin saltos de línea.')
+        if responsible is not None and (not isinstance(responsible,str) or len(responsible)>120 or any(ord(c)<32 or ord(c)==127 for c in responsible)):
+            raise ValueError('El usuario responsable debe tener hasta 120 caracteres, sin saltos de línea.')
         if not isinstance(devices,list) or not 1<=len(devices)<=500 or any(not isinstance(d,str) for d in devices):
             raise ValueError('Selecciona entre 1 y 500 equipos.')
         branch=branch.strip().upper()
@@ -268,10 +272,11 @@ class Service:
             for device in set(devices):
                 if not db.execute('SELECT 1 FROM devices WHERE id=?',(device,)).fetchone():
                     raise ValueError('Equipo inválido. Actualiza la consola.')
-            if area is None:
-                db.executemany('UPDATE devices SET branch=? WHERE id=?',[(branch,d) for d in set(devices)])
-            else:
-                db.executemany('UPDATE devices SET branch=?,area=? WHERE id=?',[(branch,area.strip(),d) for d in set(devices)])
+            fields={'branch':branch}
+            if area is not None:fields['area']=area.strip()
+            if responsible is not None:fields['responsible']=responsible.strip()
+            statement='UPDATE devices SET '+','.join(key+'=?' for key in fields)+' WHERE id=?'
+            db.executemany(statement,[list(fields.values())+[device] for device in set(devices)])
         return branch
 
     def delete_device(self, device, confirmation):
@@ -553,7 +558,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 raise PermissionError('Inicia sesión como administrador.')
             if method=='POST' and path=='/api/admin/device/branch':
                 b=self.body_json()
-                self.respond({'ok':True,'branch':s.assign_branch(b.get('devices'),b.get('branch'),b.get('area'))})
+                self.respond({'ok':True,'branch':s.assign_branch(b.get('devices'),b.get('branch'),b.get('area'),b.get('responsible'))})
                 return
             if method=='GET' and path=='/api/admin/inventory':
                 self.respond({'devices':s.inventory_list()})
@@ -608,7 +613,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if method == 'GET' and path.endswith('/state'):
                 with s.db() as db:
                     self.respond({'email':s.owner_email(),'service_url':s.public_url(),
-                       'devices':[dict(r) for r in db.execute('SELECT id,name,role,enabled,seen,branch,area FROM devices ORDER BY branch COLLATE NOCASE,role,name')],
+                       'devices':[dict(r) for r in db.execute('SELECT id,name,role,enabled,seen,branch,area,responsible FROM devices ORDER BY branch COLLATE NOCASE,role,name')],
                        'printer_reports':[dict(r) for r in db.execute('SELECT * FROM printer_reports')],
                        'printers':[dict(r) for r in db.execute('SELECT p.*,COALESCE(ps.enabled,1) AS shared FROM printers p LEFT JOIN printer_sharing ps ON ps.printer=p.id ORDER BY p.name')],
                        'grants':[dict(r) for r in db.execute('SELECT * FROM grants')],

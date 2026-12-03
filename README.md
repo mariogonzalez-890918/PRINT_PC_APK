@@ -1,4 +1,4 @@
-# PRINTER-TAB 0.6.2
+# PRINTER-TAB 0.6.3
 
 Aplicaciones gestionadas, desarrolladas y administradas por **Área de TI GMP · [sistemas@grupomipan.com](mailto:sistemas@grupomipan.com)**.
 
@@ -8,8 +8,8 @@ Servidor central de administración, agentes Windows y APK Android. El correo id
 
 Los archivos están en [Releases](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases):
 
-- **PRINTER-TAB-Instalador-0.6.2.exe**: Windows x64. Incluye Python, las librerías, panel gráfico, icono y motor de impresión. No requiere instalar Python o Docker por separado. Se instala en las PCs cliente y, si se utiliza una PC Windows como servidor, en ella también.
-- **PRINTER-TAB-Android-0.6.2.apk**: Android 8 o posterior para tablets y celulares. Se instala encima de la APK anterior con la misma firma y el paquete `com.jad.print` para conservar la vinculación.
+- **PRINTER-TAB-Instalador-0.6.3.exe**: Windows x64. Incluye Python, las librerías, panel gráfico, icono y motor de impresión. No requiere instalar Python o Docker por separado. Se instala en las PCs cliente y, si se utiliza una PC Windows como servidor, en ella también.
+- **PRINTER-TAB-Android-0.6.3.apk**: Android 8 o posterior para tablets y celulares. Se instala encima de la APK anterior con la misma firma y el paquete `com.jad.print` para conservar la vinculación.
 
 El instalador Windows todavía no tiene certificado de firma de editor. La APK está firmada para instalación directa, fuera de Play Store. La versión es inicial y requiere validar la impresión física en los modelos concretos de impresora.
 
@@ -71,7 +71,7 @@ Si prefieres empezar sin conservar la cuenta anterior, usa **Cambiar servidor / 
 
 ## Sucursales y áreas desde la consola web
 
-En **Asignar impresoras a PCs y móviles**, abre un equipo y elige su sucursal: **EJIDOS, SAN PABLO, EJE8 o CUAUTITLAN**. Captura **ÁREA** manualmente (hasta 80 caracteres) y pulsa **Guardar sucursal y área**. También puedes editar ambos datos desde Inventario. Los equipos existentes comienzan en **Sin sucursal**, con el área vacía.
+En **Asignar impresoras a PCs y móviles**, abre un equipo y elige su sucursal: **EJIDOS, SAN PABLO, EJE8 o CUAUTITLAN**. Captura **ÁREA** manualmente (hasta 80 caracteres) y pulsa **Guardar datos del equipo**. También puedes editar ambos datos desde Inventario. Los equipos existentes comienzan en **Sin sucursal**, con el área vacía.
 
 Para mover varios equipos juntos, marca **Seleccionar para asignar sucursal** dentro de sus tarjetas, elige la sucursal en el control superior y pulsa **Asignar sucursal a seleccionados**. Esta acción conserva el área de cada equipo. Las secciones Computadoras y Asignar impresoras agrupan los equipos por sucursal en bloques contraíbles.
 
@@ -181,3 +181,9 @@ Si PowerShell falla al cargar System.Management.Automation, usa **PRINTER-TAB-Di
 ## Arranque Windows 0.6.2
 
 El panel se compila explícitamente para x64 y ya no referencia System.Web.Extensions: la biblioteca JSON se incluye junto al EXE. El arranque captura excepciones de carga y creación de la ventana, muestra un aviso nativo y guarda el detalle en `%LOCALAPPDATA%\JADPrint\diagnostics`. Esto evita el cierre silencioso cuando la excepción puede capturarse; no repara bibliotecas de Windows dañadas ni garantiza resolver toda BadImageFormatException. Actualiza encima de la versión existente, sin restablecer los datos. La validación en el equipo Windows 10 20H2 afectado está pendiente.
+
+## Usuario responsable / asignado
+
+En la consola web, abre la tarjeta de un equipo en Computadoras o Asignar impresoras a PCs y móviles. Junto a Sucursal y ÁREA aparece **Usuario responsable / asignado**: escribe el nombre (hasta 120 caracteres) y pulsa **Guardar datos del equipo**. También puedes editarlo desde Inventario. Dejarlo vacío elimina la asignación manual del nombre. No crea una cuenta de acceso ni cambia los permisos de impresión.
+
+El inventario y las dos hojas del Excel incluyen este campo. Se conserva en el servidor tras nuevas auditorías, cambios de sucursal por grupo, actualizaciones y respaldos/restauraciones. Los equipos existentes empiezan con el campo vacío. Para habilitarlo actualiza el servidor a 0.6.3 y recarga la consola; los clientes no necesitan registrarse nuevamente.
