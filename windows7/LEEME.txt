@@ -1,0 +1,21 @@
+﻿PRINTER-TAB Windows 7 - Edicion de cliente nativo experimental 0.6.3
+
+Para Windows 7 (SP1 recomendado), de 32 o 64 bits. El mismo instalador x86 funciona en ambos. Incluye ventana, icono, motor PDF y desinstalador por usuario. No necesita Python, .NET ni PowerShell en la PC destino. La consola y el servidor central siguen en un sistema moderno; esta edicion no crea un servidor Windows 7.
+
+1. Instala en la PC Windows 7, abre PRINTER-TAB Windows 7 y pega correo, nombre y codigo nuevo PT3 de PC que genere el servidor.
+2. Usa Probar conexion. Si hace falta, indica Ruta adicional LAN/VPN http://IP:puerto del mismo servidor; se comprueba su identidad antes de enviar credenciales. En una PC ya vinculada usa Guardar ruta verificada para conservar una ruta nueva.
+3. Pulsa Unir con codigo, luego Iniciar / publicar impresoras. En la consola autoriza las impresoras que comparte y sus destinatarios.
+4. Para enviar un PDF a otra PC, asigna impresoras a esta PC desde la consola, pulsa Actualizar impresoras, elige destino y PDF y Enviar / reintentar. El envio conserva UUID y copia local para reintentos.
+
+Requiere controlador de la impresora instalado y servidor accesible por HTTP en LAN o una VPN ya operativa. No instala VPN ni garantiza compatibilidad de clientes VPN actuales con Windows 7. No desactiva certificados ni cambia la seguridad de Windows. No ofrece HTTPS moderno en esta edicion nativa. El error 12002 indica tiempo de espera agotado, no se corrige si no existe ruta al servidor.
+
+Alcance: PDF hasta 25 MB; puede recibir PDF desde tablets/moviles y compartir sus impresoras conectadas. No instala impresoras virtuales IPP en Word/Chrome de Windows 7. Auditoria basica (sistema, RAM, numero de procesadores); datos ampliados requieren revision manual. Sucursal, area y usuario responsable se editan desde la consola moderna. No contiene todas las funciones del cliente Windows 10/11.
+
+Credenciales cifradas con DPAPI, en LOCALAPPDATA/JADPrintWin7. La desinstalacion conserva ese perfil. Perfil independiente del cliente XP: genera un codigo de PC nuevo para vincular esta edicion. Se guarda un resultado incierto antes de imprimir y no se reimprime automaticamente al reiniciar tras un fallo. Revisar cola antes de reenviar: enviado al controlador no garantiza salida fisica de papel.
+
+Motor: SumatraPDF 3.6.1 x86 sin modificaciones (GPLv3), compatible con Windows 7 segun su documentacion oficial. Licencia en engine/COPYING. Fuente correspondiente: https://github.com/sumatrapdfreader/sumatrapdf/tree/3.6.1rel y archivo https://github.com/sumatrapdfreader/sumatrapdf/archive/refs/tags/3.6.1rel.zip
+cJSON 1.7.19 MIT y licencias de NSIS incluidas. Codigo del cliente: github.com/mariogonzalez-890918/PRINT_PC_APK, archivos xp/client.c compartidos con el objetivo PT_WIN7 y carpeta windows7/.
+
+Validacion: protocolo contra servidor aislado con proceso nativo x86 y cabeceras PE; no se imprimio en equipos reales. Pendiente probar instalacion, ventana y controladores en un equipo Windows 7 real.
+
+Aplicaciones gestionadas, desarrolladas y administradas por Area de TI GMP - sistemas@grupomipan.com

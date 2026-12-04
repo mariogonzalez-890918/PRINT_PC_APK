@@ -19,4 +19,4 @@ b=cJSON_CreateObject();r=cJSON_CreateArray();cJSON_AddItemToArray(r,cJSON_Create
 r=api("client/printers",0);CHECK(cJSON_GetArraySize(cJSON_GetObjectItem(r,"printers"))==1);cJSON_Delete(r);
 CHECK(idok("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"));CHECK(!idok("../../etc"));strcpy(selectedId,argv[6]);w=wide(argv[7]);lstrcpyW(chosen,w);free(w);sendpdf();CHECK(!exists(L"envio.json"));CHECK(!exists(L"envio.pdf"));
 CHECK(uuid(host));pending=cJSON_CreateObject();cJSON_AddStringToObject(pending,"id",host);cJSON_AddStringToObject(pending,"status","unknown");cJSON_AddStringToObject(pending,"message","synthetic interrupted job");CHECK(savejson(L"recepcion.json",pending));roundtrip=loadjson(L"recepcion.json");CHECK(roundtrip&&!strcmp(str(roundtrip,"status"),"unknown"));cJSON_Delete(roundtrip);cJSON_Delete(pending);erase(L"recepcion.json");
-cJSON_Delete(config);puts("Native XP protocol, DPAPI, UUID, PDF upload and durable marker: OK");return 0;}
+cJSON_Delete(config);puts("Native " PT_TARGET_A " protocol, DPAPI, UUID, PDF upload and durable marker: OK");return 0;}

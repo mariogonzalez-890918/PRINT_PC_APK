@@ -1,6 +1,7 @@
 """Native XP protocol smoke test against an isolated hub; never prints."""
 from pathlib import Path
 import json
+import argparse
 import subprocess
 import sys
 import tempfile
@@ -10,6 +11,8 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'pc'))
 from hub import Service,Server,digest
 from registration import make_registration
 root=Path(__file__).resolve().parents[1]
+parser=argparse.ArgumentParser();parser.add_argument('--windows7',action='store_true');args=parser.parse_args()
+test_binary='win7-tests.exe' if args.windows7 else 'xp-tests.exe'
 with tempfile.TemporaryDirectory(prefix='printer-tab-xp-protocol-') as temp:
     folder=Path(temp);service=Service(folder/'hub');service.create_owner('xp@example.test','1234')
     pc=service.register_pc('XP fixture',[]);source=service.register_pc('Source fixture',['PDF fixture'])
@@ -22,7 +25,7 @@ with tempfile.TemporaryDirectory(prefix='printer-tab-xp-protocol-') as temp:
     with service.db() as db:db.execute('INSERT INTO codes VALUES(?,?,?)',(digest(code),'pc',time.time()+120))
     registration=make_registration('xp@example.test',code,'pc',['http://127.0.0.1:1'],service.server_id())
     try:
-        process=subprocess.run([str(root/'.build/xp-tests.exe'),'http://127.0.0.1:'+str(server.server_port),service.server_id(),pc['token'],pc['id'],str(profile),printer,str(document),registration],capture_output=True,timeout=45)
+        process=subprocess.run([str(root/'.build'/test_binary),'http://127.0.0.1:'+str(server.server_port),service.server_id(),pc['token'],pc['id'],str(profile),printer,str(document),registration],capture_output=True,timeout=45)
         if process.returncode:raise RuntimeError(process.stderr.decode(errors='replace'))
         print(process.stdout.decode(errors='replace').strip())
         with service.db() as db:

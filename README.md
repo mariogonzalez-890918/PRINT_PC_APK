@@ -206,3 +206,13 @@ Código en `xp/`. Compilación: `python tools/prepare_xp.py` seguido de `powersh
 ### Correccion XP2 de conexion y texto
 
 La edicion `PRINTER-TAB-Instalador-0.6.3-XP2-x86.exe` corrige acentos con cadenas C independientes de la codificacion del compilador, muestra las rutas y etapas que fallan y agrega **Probar conexion** sin consumir el codigo. **Ruta adicional LAN/VPN** prioriza una direccion HTTP del mismo servidor durante el registro; **Guardar ruta verificada** permite conservarla en una PC ya vinculada tras verificar la identidad. No modifica permisos ni garantiza conectividad si no hay ruta al servidor; Windows 12002 significa tiempo agotado.
+
+## Edición experimental para Windows 7 (32 y 64 bits)
+
+Descarga **PRINTER-TAB-Instalador-0.6.3-Windows7-x86.exe** de Releases. Es un cliente nativo x86 para ambas arquitecturas, con ventana, icono, acceso directo y desinstalador por usuario. Windows 7 SP1 recomendado. No requiere instalar Python, .NET ni PowerShell en el destino. El servidor y la consola permanecen en un equipo moderno.
+
+Permite vincularse con correo y código nuevo PT3 de PC, publicar impresoras instaladas, recibir PDF y enviar PDF de hasta 25 MB a destinos autorizados. Incluye Probar conexión sin consumir el código y cambio de ruta verificada por identidad del servidor. Requiere HTTP por LAN o una VPN ya operativa; no instala VPN ni ofrece HTTPS moderno. No agrega impresoras virtuales IPP al menú Imprimir de Word/Chrome en Windows 7. Auditoría básica: sistema, RAM y número de procesadores. Sucursal, área y usuario responsable se editan desde la consola central.
+
+Incluye SumatraPDF 3.6.1 x86 sin modificaciones. Guarda credenciales con DPAPI en `%LOCALAPPDATA%\JADPrintWin7`, independiente de XP y del cliente moderno; la desinstalación conserva este perfil. Conserva el identificador al reintentar envíos y el estado incierto antes de entregar trabajos al controlador. Revisa la cola antes de reenviar un trabajo incierto.
+
+Código compartido en `xp/client.c` con `PT_WIN7`; instalador y guía en `windows7/`. Para compilar: `python tools/prepare_xp.py`, `python tools/prepare_windows7.py` y `powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_xp.ps1 -Target Windows7`. Procedencia y hashes del motor en tools/windows7-components.json. Prueba aislada: `python tools/test_xp.py --windows7`. Se verifican protocolo, identidad, rutas, DPAPI, reintentos y cabeceras PE x86. **Pendiente validar instalación, interfaz y controladores en Windows 7 real**; las pruebas automatizadas no imprimen físicamente.

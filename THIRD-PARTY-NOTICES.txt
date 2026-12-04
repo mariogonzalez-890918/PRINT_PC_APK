@@ -41,3 +41,8 @@ PRINTER-TAB XP edition:
 - TinyCC 0.9.27, build only. Runtime libtcc1 permits unrestricted linking and distribution of combined executables; original notice: https://github.com/TinyCC/tinycc/blob/release_0_9_27/lib/libtcc1.c . Source archive: https://download.savannah.gnu.org/releases/tinycc/tcc-0.9.27.tar.bz2
 - NSIS 3.0.4.1 compiler from electron-userland/electron-builder-binaries (build only); NSIS runtime licenses in NSIS-LICENSE.txt.
 - 7-Zip 7zr (build only), https://www.7-zip.org/ . Not included in the XP application.
+
+PRINTER-TAB Windows 7 edition:
+- Shares native cJSON, TinyCC and NSIS components and licenses listed for XP.
+- Uses unmodified SumatraPDF 3.6.1 x86 (not the XP engine). GNU GPL v3; engine/COPYING included. Corresponding source: https://github.com/sumatrapdfreader/sumatrapdf/tree/3.6.1rel ; archive https://github.com/sumatrapdfreader/sumatrapdf/archive/refs/tags/3.6.1rel.zip
+- PDF engine provenance and SHA-256: tools/windows7-components.json.
