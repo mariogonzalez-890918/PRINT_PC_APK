@@ -19,3 +19,10 @@ cJSON 1.7.19 MIT y licencias de NSIS incluidas. Codigo del cliente: github.com/m
 Validacion: protocolo contra servidor aislado con proceso nativo x86 y cabeceras PE; no se imprimio en equipos reales. Pendiente probar instalacion, ventana y controladores en un equipo Windows 7 real.
 
 Aplicaciones gestionadas, desarrolladas y administradas por Area de TI GMP - sistemas@grupomipan.com
+
+ACTUALIZACION 0.6.4 - INVENTARIO
+Esta revision sustituye las limitaciones de inventario basico de la descripcion anterior. Actualiza cerrando la ventana; se conserva el perfil de esta misma edicion.
+Con el cliente vinculado y abierto se envia inventario al arrancar y se atiende Solicitar auditoria desde la consola aunque la recepcion de impresion este detenida. Usa Enviar inventario para enviarlo manualmente; el registro confirma entrega o muestra el error. Un envio inicial/manual fallido se reintenta cada minuto con la ventana abierta.
+Recopila mediante WMIC y el registro: fabricante, modelo, sistema, CPU, RAM/modulos/DDR cuando lo reporta el firmware, serie, Service Tag Dell, Asset Tag, UUID, discos/capacidad/conexion, antivirus registrado y Office/nombre/version. No requiere PowerShell, Python ni .NET, no ejecuta Office ni consulta licencias. Puede tardar alrededor de 90 segundos; las consultas individuales tienen tiempo limite.
+WMIC ausente o WMI/registro bloqueado se informa como consulta no disponible, conservando los datos basicos obtenidos. No garantiza confirmar HDD/SSD o M.2 en sistemas antiguos; no confunde un dato desconocido con ausencia. Los detalles llegan a Inventario y Excel del servidor moderno, que no requiere actualizacion.
+Pruebas con hardware y registro simulados, protocolo y exportacion Excel aprobadas. Pendiente validar fuentes reales, instalacion e interfaz en el Windows destino.
