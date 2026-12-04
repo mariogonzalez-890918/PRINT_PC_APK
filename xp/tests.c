@@ -1,0 +1,15 @@
+#define WinMain xp_test_unused_winmain
+#include "client.c"
+#undef WinMain
+#define CHECK(x) if(!(x)){fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x);return 1;}
+int main(int argc,char**argv){char host[250],url[260],*enc,*dec;WORD port;int at=0;WCHAR cmd[1000],*w;cJSON*b,*r,*pending,*roundtrip;DWORD n;BYTE*raw;WCHAR file[MAX_PATH];if(argc!=8)return 2;
+CHECK(address("http://127.0.0.1:8765",host,&port)&&port==8765);CHECK(!address("https://host",host,&port));CHECK(!address("http://u:p@host",host,&port));CHECK(!address("http://host:99999999",host,&port));CHECK(!address("http://host/path",host,&port));
+enc=b64((BYTE*)"ABCxyz",6);dec=unbase(enc);CHECK(!strcmp(dec,"ABCxyz"));free(enc);free(dec);CHECK(!unbase("**"));
+CHECK(quoted(cmd,1000,&at,L"printer \" quoted\\"));CHECK(wcsstr(cmd,L"\\\"")!=0);
+w=wide(argv[5]);lstrcpyW(home,w);free(w);CreateDirectoryW(home,0);config=cJSON_CreateObject();cJSON_AddStringToObject(config,"token",argv[3]);cJSON_AddStringToObject(config,"id",argv[4]);cJSON_AddStringToObject(config,"server_id",argv[2]);b=cJSON_CreateArray();cJSON_AddItemToArray(b,cJSON_CreateString(argv[1]));cJSON_AddItemToObject(config,"urls",b);
+CHECK(selectroute(config,url));set(config,"server_id","wrong-server");CHECK(!selectroute(config,url));set(config,"server_id",argv[2]);CHECK(saveconfig(config));roundtrip=loadconfig();CHECK(roundtrip&&!strcmp(str(roundtrip,"token"),argv[3]));cJSON_Delete(roundtrip);path(file,L"cuenta.dat");raw=readfile(file,&n,100000);CHECK(raw&&strstr((char*)raw,argv[3])==0);free(raw);
+b=cJSON_CreateObject();r=cJSON_CreateArray();cJSON_AddItemToArray(r,cJSON_CreateString("XP fixture printer"));cJSON_AddItemToObject(b,"printers",r);r=api("pc/heartbeat",b);CHECK(r!=0);cJSON_Delete(r);cJSON_Delete(b);
+r=api("client/printers",0);CHECK(cJSON_GetArraySize(cJSON_GetObjectItem(r,"printers"))==1);cJSON_Delete(r);
+CHECK(idok("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"));CHECK(!idok("../../etc"));strcpy(selectedId,argv[6]);w=wide(argv[7]);lstrcpyW(chosen,w);free(w);sendpdf();CHECK(!exists(L"envio.json"));CHECK(!exists(L"envio.pdf"));
+CHECK(uuid(host));pending=cJSON_CreateObject();cJSON_AddStringToObject(pending,"id",host);cJSON_AddStringToObject(pending,"status","unknown");cJSON_AddStringToObject(pending,"message","synthetic interrupted job");CHECK(savejson(L"recepcion.json",pending));roundtrip=loadjson(L"recepcion.json");CHECK(roundtrip&&!strcmp(str(roundtrip,"status"),"unknown"));cJSON_Delete(roundtrip);cJSON_Delete(pending);erase(L"recepcion.json");
+cJSON_Delete(config);puts("Native XP protocol, DPAPI, UUID, PDF upload and durable marker: OK");return 0;}

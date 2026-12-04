@@ -1,0 +1,5 @@
+SumatraPDF 3.1.2, unmodified x86 portable executable, GPLv3.
+Binary: https://www.sumatrapdfreader.org/dl/rel/3.1.2/SumatraPDF-3.1.2.zip
+Corresponding source: https://github.com/sumatrapdfreader/sumatrapdf/tree/3.1.2rel
+Source archive: https://github.com/sumatrapdfreader/sumatrapdf/archive/refs/tags/3.1.2rel.zip
+SHA256 EXE: 91808c30b4759fe95b5333ef19ed1657268eb4579850492133fa71c04a1deeb4

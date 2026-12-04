@@ -1,0 +1,18 @@
+{
+  "tinycc.zip": {
+    "url": "https://download.savannah.gnu.org/releases/tinycc/tcc-0.9.27-win32-bin.zip",
+    "sha256": "02e2bfe8c272a549b15e4bfa4507bd7e05304692af1761db6c1e8e88af675651"
+  },
+  "sumatra.zip": {
+    "url": "https://www.sumatrapdfreader.org/dl/rel/3.1.2/SumatraPDF-3.1.2.zip",
+    "sha256": "4cac356d04f999c7134d32122c3a031f8e7d1f1d09424a00b9f19b8c05b652f1"
+  },
+  "7zr.exe": {
+    "url": "https://www.7-zip.org/a/7zr.exe",
+    "sha256": "256feca8e274e5da655e2a284fabafd9f554365eb164862089dacd4e8276d282"
+  },
+  "nsis.7z": {
+    "url": "https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z",
+    "sha256": "9877df902530f96357d13a7a31ae2b9df67f48b11ffc9a1700a7c961574ec5fa"
+  }
+}

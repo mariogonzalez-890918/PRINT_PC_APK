@@ -1,0 +1,26 @@
+﻿PRINTER-TAB XP - Edicion experimental 0.6.3
+
+Cliente nativo de 32 bits orientado a Windows XP SP3. No requiere Python, .NET ni PowerShell. Incluye SumatraPDF 3.1.2, ultima version oficial compatible con XP. El servidor central sigue requiriendo un Windows moderno o el alojamiento Python actual.
+
+1. Instala desde tu usuario. El acceso directo abre la ventana PRINTER-TAB XP.
+2. En la consola del servidor crea un codigo de PC. Escribe correo, nombre y codigo completo PT3 en el cliente XP y pulsa Unir con codigo.
+3. Inicia agente / publicar impresoras. En la consola autoriza que impresoras se comparten y a que equipos se asignan. Mantiene las impresoras conectadas a su PC con su controlador de Windows.
+4. Para enviar a otra PC, asigna impresoras a esta PC en la consola, pulsa Actualizar impresoras, elige destino y PDF, y pulsa Enviar / reintentar PDF. El envio usa una copia local y conserva el identificador para reintentos.
+5. Manten la ventana abierta para recibir trabajos; se puede minimizar. Detener impide nuevos reclamos y no cancela trabajos ya enviados al controlador.
+
+Conexion: requiere una direccion HTTP del mismo servidor alcanzable por LAN o una VPN que ya funcione en la red del XP, incluso mediante un router/gateway. El cliente no instala ZeroTier/Radmin ni garantiza que versiones de esas VPN soporten XP. Los codigos deben incluir esa ruta y la identidad del servidor. No desactiva certificados ni promete HTTPS/TLS moderno en XP. No publiques el XP como servidor de Internet.
+
+Alcance: PDF de hasta 25 MB. Los trabajos de imagen se rechazan con un mensaje; convertir a PDF antes de enviarlos. No instala impresoras virtuales IPP en Word/Chrome de XP, no incluye servidor local y no cambia logo/icono desde el cliente. La administracion, sucursal, area y usuario responsable se editan desde la consola moderna. Auditoria XP basica: sistema, procesadores y RAM; serie, discos, DDR, antivirus y Office requieren revision manual y se reportan como no disponibles, sin afirmar que esten ausentes.
+
+La vinculacion se guarda cifrada con DPAPI en el usuario de Windows, en LOCALAPPDATA/JADPrintXP. La desinstalacion conserva este perfil. Si un trabajo se interrumpe despues de reclamarlo, guarda un resultado incierto y lo informa al servidor sin imprimirlo otra vez automaticamente. Revisar la cola antes de reenviar: enviado al controlador no prueba salida fisica del papel. Descartar envio pendiente solo retira su copia local y NO cancela un trabajo ya registrado en el servidor.
+
+Validacion: pruebas de protocolo contra servidor aislado y procesos nativos x86 en Windows moderno. La prueba en Windows XP SP3 real y con sus controladores fisicos esta pendiente. No es una promesa de compatibilidad con todos los equipos XP.
+
+Fuentes: github.com/mariogonzalez-890918/PRINT_PC_APK, carpeta xp/.
+cJSON v1.7.19, MIT: licencia incluida.
+SumatraPDF 3.1.2 sin modificaciones, GPLv3: engine/COPYING.
+Codigo fuente correspondiente: https://github.com/sumatrapdfreader/sumatrapdf/tree/3.1.2rel
+Archivo fuente: https://github.com/sumatrapdfreader/sumatrapdf/archive/refs/tags/3.1.2rel.zip
+Compilador TinyCC 0.9.27 y NSIS 3.0.4.1 se usan solo para compilar; no se instalan en la PC destino.
+
+Aplicaciones gestionadas, desarrolladas y administradas por Area de TI GMP - sistemas@grupomipan.com
