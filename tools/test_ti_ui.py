@@ -1,0 +1,19 @@
+"""Run the headless browser against a temporary synthetic server, never user data."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'pc'))
+from hub import Service,Server,digest
+
+root=Path(__file__).resolve().parents[1]
+with tempfile.TemporaryDirectory(prefix='printer-tab-ti-ui-') as folder:
+    service=Service(folder);service.create_owner('demo@example.test','1234')
+    with service.db() as db:db.execute('INSERT INTO sessions VALUES(?,?)',(digest('ti-ui-fixture'),time.time()+600))
+    server=Server(('127.0.0.1',0),service);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+    try:
+        result=subprocess.run(['node',str(root/'tools/test_ti_ui.cjs'),'http://127.0.0.1:'+str(server.server_port),str(root/'.build')],timeout=180,cwd=root)
+        if result.returncode:raise SystemExit(result.returncode)
+    finally:server.shutdown();server.server_close();thread.join(3)

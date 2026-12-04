@@ -1,17 +1,17 @@
-#ifndef TargetArch
+﻿#ifndef TargetArch
   #define TargetArch "x64"
 #endif
 #if TargetArch == "x86"
   #define PackagePath "..\.build\package-x86"
-  #define InstallerName "PRINTER-TAB-Instalador-0.6.3-x86"
+  #define InstallerName "PRINTER-TAB-Instalador-0.7.0-x86"
 #else
   #define PackagePath "..\.build\package"
-  #define InstallerName "PRINTER-TAB-Instalador-0.6.3"
+  #define InstallerName "PRINTER-TAB-Instalador-0.7.0"
 #endif
 [Setup]
 AppId={{35063ED7-9DB3-45CD-BE74-BFAF9F15BBE9}
 AppName=PRINTER-TAB
-AppVersion=0.6.3
+AppVersion=0.7.0
 AppPublisher=Área de TI GMP
 DefaultDirName={localappdata}\Programs\PRINTER-TAB
 DefaultGroupName=PRINTER-TAB

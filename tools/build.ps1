@@ -47,19 +47,19 @@ if ($Architecture -eq 'x86') {
     $runtimeSource=Join-Path $cacheRoot 'python-x86'
     $sumatraSource=Join-Path $cacheRoot 'sumatra-x86'
     $packageRoot=Join-Path $cacheRoot 'package-x86'
-    $installerName='PRINTER-TAB-Instalador-0.6.3-x86'
+    $installerName='PRINTER-TAB-Instalador-0.7.0-x86'
 } else {
     $runtimeSource=Join-Path $cacheRoot 'python'
     $sumatraSource=Join-Path $cacheRoot 'sumatra'
     $packageRoot=Join-Path $cacheRoot 'package'
-    $installerName='PRINTER-TAB-Instalador-0.6.3'
+    $installerName='PRINTER-TAB-Instalador-0.7.0'
 }
 if (!(Test-Path -LiteralPath (Join-Path $runtimeSource 'python.exe'))) { throw 'Falta el runtime. Para x86 ejecuta tools/prepare_x86.py primero.' }
 New-Item -ItemType Directory -Force -Path $packageRoot,(Join-Path $packageRoot 'runtime'),(Join-Path $packageRoot 'pc'),(Join-Path $packageRoot 'engine') | Out-Null
 Copy-Item -Path "$runtimeSource\*" -Destination "$packageRoot\runtime" -Recurse -Force
 # Embedded Python adds this explicit directory to sys.path for application modules.
 @('python313.zip','.','..\pc','import site') | Set-Content -LiteralPath "$packageRoot\runtime\python313._pth" -Encoding ascii
-Copy-Item -Path "$projectRoot\pc\*.py","$projectRoot\pc\*.html","$projectRoot\pc\*.js","$projectRoot\pc\*.svg","$projectRoot\pc\*.ico","$projectRoot\pc\*.png" -Destination "$packageRoot\pc" -Force
+Copy-Item -Path "$projectRoot\pc\*.py","$projectRoot\pc\*.html","$projectRoot\pc\*.css","$projectRoot\pc\*.js","$projectRoot\pc\*.svg","$projectRoot\pc\*.ico","$projectRoot\pc\*.png" -Destination "$packageRoot\pc" -Force
 if (Test-Path -LiteralPath "$packageRoot\JADPrint.exe") { Remove-Item -LiteralPath "$packageRoot\JADPrint.exe" -Force }
 $sumatraExe = Get-ChildItem -LiteralPath $sumatraSource -Filter '*.exe' | Select-Object -First 1
 Copy-Item -LiteralPath $sumatraExe.FullName -Destination "$packageRoot\engine\SumatraPDF.exe" -Force

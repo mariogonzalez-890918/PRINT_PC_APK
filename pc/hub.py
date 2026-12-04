@@ -64,6 +64,9 @@ class Service:
             if 'responsible' not in {r['name'] for r in db.execute('PRAGMA table_info(devices)')}:
                 db.execute("ALTER TABLE devices ADD COLUMN responsible TEXT NOT NULL DEFAULT ''")
 
+        from ti_inventory import Inventory
+        self.ti = Inventory(self)
+
     @contextmanager
     def db(self):
         db = sqlite3.connect(self.home / 'hub.sqlite3', timeout=30)
@@ -519,7 +522,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'0.6.0','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'0.7.0','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
         if method=='GET' and path=='/api/admin/backup.zip':
             if not s.admin(self.token()):raise PermissionError('Se requiere sesión administradora.')
@@ -530,6 +533,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if method == 'GET' and path == '/branding/logo':
             logo = s.logo()
             self.respond(logo if logo else (Path(__file__).parent/'default-logo.svg').read_bytes(),mime='image/png' if logo else 'image/svg+xml')
+            return
+        if method=='GET' and path in ('/ti','/ti.js','/ti.css'):
+            name,mime={'/ti':('ti.html','text/html'),'/ti.js':('ti.js','text/javascript'),'/ti.css':('ti.css','text/css')}[path]
+            self.respond((Path(__file__).parent/name).read_bytes(),mime=mime)
             return
         if method == 'GET' and path in ('/', '/admin.js'):
             name = 'admin.html' if path == '/' else 'admin.js'
@@ -556,6 +563,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path.startswith('/api/admin/'):
             if not s.admin(self.token()):
                 raise PermissionError('Inicia sesión como administrador.')
+            if path.startswith('/api/admin/ti/'):
+                from ti_routes import route
+                route(self,method,path)
+                return
             if method=='POST' and path=='/api/admin/device/branch':
                 b=self.body_json()
                 self.respond({'ok':True,'branch':s.assign_branch(b.get('devices'),b.get('branch'),b.get('area'),b.get('responsible'))})

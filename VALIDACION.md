@@ -10,3 +10,13 @@
 Pendiente: ejecutar la APK en dispositivos reales, probar impresión física y los caminos reales de LAN/VPN. La publicación de un servidor accesible desde datos móviles sin VPN NO está activada: requiere alojamiento o acceso público configurado. No exige comprar un dominio propio; los códigos incorporan la dirección del servicio que configure el administrador.
 
 El proyecto incluye una plantilla opcional de alojamiento Python; no se contrató ni desplegó ningún servicio. El inventario es reportado por los agentes, con los campos que permita cada sistema. No se publican claves, contraseñas ni inventarios reales.
+
+
+## Complemento Inventario de TI 0.7.0 · 4 de diciembre de 2026
+
+- Arquitectura: Python/SQLite/HTML/JavaScript existentes; tablas aditivas ti_*, sesión administradora existente y respaldo de la base completa. Datos y protocolos de impresión/auditoría separados del registro patrimonial.
+- `python -m unittest discover -s tests -v`: 91 pruebas aprobadas. Incluye 12 pruebas del módulo: catálogos, duplicados, lote atómico, concurrencia de SKU, control de versiones, movimientos/baja, mantenimiento, filtros, Excel, respaldo y autenticación de rutas.
+- `python tools/test_ti_ui.py`: flujo completo en Chrome headless con servidor temporal y datos sintéticos; alta de marca/modelo y dos unidades, etiquetas con window.print simulado, edición, asignación, transferencia, mantenimiento, baja, Excel filtrado, diseño móvil y enlace desde la consola original. Sin errores JavaScript. Capturas revisadas en escritorio y móvil.
+- `python tools/test_xp.py` y `python tools/test_xp.py --windows7`: protocolo nativo, inventario simulado/Excel, identidad, rutas, DPAPI y UUID aprobados contra el servidor actualizado.
+- Instaladores modernos x64/x86 compilados. Archivos del módulo comparados byte a byte con los paquetes. Pruebas SQLite/catálogos/Excel ejecutadas en ambos runtimes empaquetados, sin abrir el panel ni instalar en el equipo de desarrollo.
+- Pendiente: instalación de esta versión en equipos destino, impresión física de etiquetas y adaptación del formato final de etiqueta. Las pruebas no modificaron bases reales ni imprimieron documentos en impresoras de usuarios.
