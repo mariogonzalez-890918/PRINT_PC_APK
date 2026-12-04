@@ -1,4 +1,4 @@
-﻿PRINTER-TAB XP - Edicion experimental 0.6.3
+﻿PRINTER-TAB XP - Edicion experimental 0.6.3-XP2
 
 Cliente nativo de 32 bits orientado a Windows XP SP3. No requiere Python, .NET ni PowerShell. Incluye SumatraPDF 3.1.2, ultima version oficial compatible con XP. El servidor central sigue requiriendo un Windows moderno o el alojamiento Python actual.
 
@@ -24,3 +24,5 @@ Archivo fuente: https://github.com/sumatrapdfreader/sumatrapdf/archive/refs/tags
 Compilador TinyCC 0.9.27 y NSIS 3.0.4.1 se usan solo para compilar; no se instalan en la PC destino.
 
 Aplicaciones gestionadas, desarrolladas y administradas por Area de TI GMP - sistemas@grupomipan.com
+
+Conexion XP2: Probar conexion valida las rutas sin consumir el codigo. El registro muestra que direccion /api/health se intenta. Ruta adicional LAN/VPN permite indicar http://IP:puerto del mismo servidor (se comprueba su identidad). Durante registro se prioriza esa ruta. Para una PC ya vinculada usa Guardar ruta verificada; no cambia cuenta ni permisos. Un error 12002 indica tiempo agotado y no se resuelve solo cambiando la interfaz: comprobar en el navegador del XP la ruta /api/health que aparece en el registro y el acceso LAN/VPN al puerto del servidor.

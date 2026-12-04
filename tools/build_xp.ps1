@@ -12,4 +12,4 @@ if ($LASTEXITCODE -ne 0) { throw 'Native XP client compilation failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Native XP test compilation failed' }
 & $nsis /V2 "$projectRoot\xp\installer.nsi"
 if ($LASTEXITCODE -ne 0) { throw 'XP installer compilation failed' }
-Get-FileHash -Algorithm SHA256 -LiteralPath "$projectRoot\dist\PRINTER-TAB-Instalador-0.6.3-XP-x86.exe"
+Get-FileHash -Algorithm SHA256 -LiteralPath "$projectRoot\dist\PRINTER-TAB-Instalador-0.6.3-XP2-x86.exe"

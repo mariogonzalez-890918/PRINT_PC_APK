@@ -5,8 +5,10 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'pc'))
-from hub import Service,Server
+from hub import Service,Server,digest
+from registration import make_registration
 root=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix='printer-tab-xp-protocol-') as temp:
     folder=Path(temp);service=Service(folder/'hub');service.create_owner('xp@example.test','1234')
@@ -16,14 +18,18 @@ with tempfile.TemporaryDirectory(prefix='printer-tab-xp-protocol-') as temp:
         db.execute('INSERT INTO grants VALUES(?,?)',(pc['id'],printer))
     server=Server(('127.0.0.1',0),service);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     profile=folder/'profile';profile.mkdir();document=folder/'synthetic.pdf';document.write_bytes(b'%PDF-1.4 synthetic XP upload - no physical print')
+    code='XP-PROBE-ONLY'
+    with service.db() as db:db.execute('INSERT INTO codes VALUES(?,?,?)',(digest(code),'pc',time.time()+120))
+    registration=make_registration('xp@example.test',code,'pc',['http://127.0.0.1:1'],service.server_id())
     try:
-        process=subprocess.run([str(root/'.build/xp-tests.exe'),'http://127.0.0.1:'+str(server.server_port),service.server_id(),pc['token'],pc['id'],str(profile),printer,str(document)],capture_output=True,timeout=45)
+        process=subprocess.run([str(root/'.build/xp-tests.exe'),'http://127.0.0.1:'+str(server.server_port),service.server_id(),pc['token'],pc['id'],str(profile),printer,str(document),registration],capture_output=True,timeout=45)
         if process.returncode:raise RuntimeError(process.stderr.decode(errors='replace'))
         print(process.stdout.decode(errors='replace').strip())
         with service.db() as db:
+            assert db.execute('SELECT count(*) FROM codes WHERE code=?',(digest(code),)).fetchone()[0]==1
             jobs=db.execute('SELECT * FROM jobs').fetchall();assert len(jobs)==1 and jobs[0]['status']=='queued'
             assert db.execute('SELECT count(*) FROM printers WHERE pc=?',(pc['id'],)).fetchone()[0]==1
         assert not (profile/'envio.json').exists()
-        print('Hub received one queued PDF; synthetic source has no running agent and no physical printing.')
+        print('Probe preserved registration code; route identity, UTF-8, one queued PDF and encrypted profile: OK. No physical printing.')
     finally:
         server.shutdown();server.server_close();thread.join(3)
