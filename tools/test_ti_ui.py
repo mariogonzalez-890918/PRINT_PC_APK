@@ -9,11 +9,13 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'pc'))
 from hub import Service,Server,digest
 
 root=Path(__file__).resolve().parents[1]
+subprocess.run([sys.executable,str(root/'tools/prepare_qr_test.py')],check=True)
 with tempfile.TemporaryDirectory(prefix='printer-tab-ti-ui-') as folder:
     service=Service(folder);service.create_owner('demo@example.test','1234')
     with service.db() as db:db.execute('INSERT INTO sessions VALUES(?,?)',(digest('ti-ui-fixture'),time.time()+600))
+    fixture=service.register_pc('AUDIT-PC',[])
     server=Server(('127.0.0.1',0),service);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     try:
-        result=subprocess.run(['node',str(root/'tools/test_ti_ui.cjs'),'http://127.0.0.1:'+str(server.server_port),str(root/'.build')],timeout=180,cwd=root)
+        result=subprocess.run(['node',str(root/'tools/test_ti_ui.cjs'),'http://127.0.0.1:'+str(server.server_port),str(root/'.build'),fixture['token']],timeout=180,cwd=root)
         if result.returncode:raise SystemExit(result.returncode)
     finally:server.shutdown();server.server_close();thread.join(3)

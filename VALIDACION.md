@@ -20,3 +20,12 @@ El proyecto incluye una plantilla opcional de alojamiento Python; no se contrat�
 - `python tools/test_xp.py` y `python tools/test_xp.py --windows7`: protocolo nativo, inventario simulado/Excel, identidad, rutas, DPAPI y UUID aprobados contra el servidor actualizado.
 - Instaladores modernos x64/x86 compilados. Archivos del módulo comparados byte a byte con los paquetes. Pruebas SQLite/catálogos/Excel ejecutadas en ambos runtimes empaquetados, sin abrir el panel ni instalar en el equipo de desarrollo.
 - Pendiente: instalación de esta versión en equipos destino, impresión física de etiquetas y adaptación del formato final de etiqueta. Las pruebas no modificaron bases reales ni imprimieron documentos en impresoras de usuarios.
+
+
+## Copia de auditorías y QR 0.7.1 · 4 de diciembre de 2026
+
+- 100 pruebas Python aprobadas, incluyendo copia editable automática, migración de reportes previos, deduplicación por serie válida, rechazo de series genéricas, protección de correcciones manuales, reintento de copias fallidas, reclasificación con alias de SKU, bajas y conservación de activos al eliminar dispositivos.
+- QR: acceso público solo por identificador aleatorio de 96 bits, datos de ficha limitados y escapados, sin sesión y sin ruta hacia administración. Se verifican cuatro módulos de margen, actualización de datos, tokens estables y autenticación de todos los endpoints administrativos nuevos.
+- Chrome headless: flujo de inventario, auditoría recibida que crea copia editable, edición desde la auditoría y preservación tras un reporte nuevo; QR SVG renderizado leído con jsQR independiente del codificador qrcode; ficha abierta con otro navegador sin sesión y sin formularios, botones ni enlaces a la consola. Diseño móvil comprobado también en la tabla de auditorías.
+- Runtimes x64/x86: copia de auditoría, SQLite, Excel, QR y ficha pública verificados en perfiles temporales. Clientes nativos XP/Windows 7 conservan sus pruebas de protocolo e inventario aprobadas.
+- Las pruebas usan datos sintéticos y no imprimen físicamente. Pendiente validar instalación, controlador, material, tamaño y lectura con móviles reales. No se han probado las rutas LAN/VPN de usuarios; una URL del QR debe ser alcanzable desde ambas redes. No se modifica ninguna red ni firewall.

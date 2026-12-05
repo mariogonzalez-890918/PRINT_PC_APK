@@ -72,7 +72,7 @@ def restore_file(home,path,confirmation):
                 raise ValueError('El respaldo no contiene una cuenta PRINTER-TAB válida.')
             db.execute('DELETE FROM sessions');db.execute('DELETE FROM codes');db.execute('DELETE FROM grants')
             db.execute('UPDATE devices SET enabled=0')
-            db.execute("DELETE FROM branding WHERE key='public_url'")
+            db.execute("DELETE FROM branding WHERE key IN ('public_url','ti_qr_url')")
             db.execute("UPDATE jobs SET status='unknown',message='Migración: trabajo detenido. Revisar cola de origen antes de reenviar.' WHERE status IN ('queued','claimed')")
             if 'inventory_requests' in {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}:
                 db.execute("UPDATE inventory_requests SET status='complete' WHERE status='pending'")

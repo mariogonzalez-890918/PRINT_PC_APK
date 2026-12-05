@@ -46,3 +46,5 @@ PRINTER-TAB Windows 7 edition:
 - Shares native cJSON, TinyCC and NSIS components and licenses listed for XP.
 - Uses unmodified SumatraPDF 3.6.1 x86 (not the XP engine). GNU GPL v3; engine/COPYING included. Corresponding source: https://github.com/sumatrapdfreader/sumatrapdf/tree/3.6.1rel ; archive https://github.com/sumatrapdfreader/sumatrapdf/archive/refs/tags/3.6.1rel.zip
 - PDF engine provenance and SHA-256: tools/windows7-components.json.
+
+qrcode 8.2, Lincoln Loop and contributors. BSD-3-Clause, with MIT-licensed QR implementation portions; complete notices in runtime/Lib/site-packages/qrcode-8.2.dist-info/LICENSE. Unmodified pure Python encoder. Project/source: https://github.com/lincolnloop/python-qrcode ; pinned wheel provenance and SHA256: tools/qr-components.json.

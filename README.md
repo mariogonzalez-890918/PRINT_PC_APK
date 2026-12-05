@@ -252,3 +252,29 @@ Datos en la misma base `hub.sqlite3`, con tablas independientes `ti_*`, índices
 Archivos: `pc/ti_catalog.py` (catálogo inicial), `pc/ti_inventory.py` (validación, transacciones e informes), `pc/ti_routes.py` (API), `pc/ti.html`, `pc/ti.js`, `pc/ti.css`. Integración mínima en `hub.py` y enlace en la consola. Todas las rutas `/api/admin/ti/` exigen sesión administradora; no se admite acceso con tokens de PCs o móviles. La página usa las políticas de contenido y cabeceras existentes, construye texto con APIs DOM y no ejecuta HTML capturado.
 
 Pruebas: `python -m unittest discover -s tests -p test_ti_inventory.py -v`. Navegador opcional con Node y Playwright disponibles: `python tools/test_ti_ui.py` (Chrome headless, perfil y servidor temporales, solo datos sintéticos; no imprime físicamente). Verifica el flujo de catálogo/modelo, alta múltiple, etiquetas simuladas, edición, asignación, transferencia, mantenimiento, baja, Excel filtrado, consola original y diseño móvil.
+
+## Actualización 0.7.1 — copia editable de auditorías y etiquetas QR
+
+**Auditorías, Excel y respaldo** ahora están en Inventario de TI. La consola de impresión conserva un enlace al complemento. Al actualizar, las auditorías existentes se copian automáticamente; cada reporte nuevo también genera o actualiza su copia patrimonial. Se vinculan por equipo y, si existe una serie válida ya registrada, con el activo existente para evitar duplicados. El reporte técnico original se conserva separado y se puede consultar dentro de la ficha del activo.
+
+Esta revisión sustituye la regla 0.7.0 de alta exclusivamente manual. Los campos importados se actualizan solo mientras coincidan con su último valor automático: las correcciones manuales de responsable, área, ubicación, serie, marca/modelo o especificaciones se conservan. Compra, costo, garantía y estado no se sobrescriben por la auditoría. Si un dato nuevo no está disponible se mantiene el valor anterior cuando corresponde. Las copias fallidas conservan el reporte original y muestran un diagnóstico para revisión; Actualizar inventario reintenta estas copias. Las bajas no se reactivan por una auditoría. Eliminar el dispositivo registrado no elimina su copia patrimonial ni sus etiquetas.
+
+La clasificación inicial requiere revisar tipo/categoría: la auditoría no siempre identifica si un Windows es escritorio, laptop o servidor, o si un Android es teléfono o tablet. Ahora puedes corregir categoría y tipo al editar: se genera el SKU correspondiente al nuevo tipo y el anterior queda reservado como alias de búsqueda. El ID interno del activo y la ruta de su QR permanecen estables. Esta regla sustituye la categoría/tipo inmutables descritos para 0.7.0.
+
+### QR de solo información, sin APK ni sesión
+
+Selecciona activos y abre **Etiquetas QR · dirección y tamaño**. Configura y guarda la dirección LAN/VPN del servidor. El QR abre `/q/<identificador aleatorio>` en el navegador, sin entrar a la aplicación, sin iniciar sesión y sin acceder a la consola. Su ficha muestra tipo, SKU, ID patrimonial, responsable, estado y fecha de actualización con los datos vigentes. No expone series, costos, compras, reportes completos, credenciales ni opciones de edición. El identificador QR es aleatorio y estable; conocer ese enlace permite consultar únicamente esa ficha. La corrección manual del responsable o del tipo aparece al volver a escanear sin reimprimir el QR si la dirección del servidor se conserva.
+
+**Red:** una etiqueta contiene una sola URL. Para utilizar la misma por LAN y VPN, esa URL debe llegar al mismo servidor desde ambas rutas. No requiere dominio: puede ser una IP LAN con ruta anunciada por la VPN o la dirección VPN si todos los lectores pueden alcanzarla. Dos IP diferentes no permiten que el QR cambie de ruta por sí solo. La cámara abre el navegador; el servidor debe estar encendido y la VPN conectada cuando corresponda. No se modifica el firewall ni se crea una VPN. Cambiar la IP/dirección impresa requiere conservar su enrutamiento o reimprimir las etiquetas; los respaldos conservan los identificadores. Restaurar en otro servidor limpia la dirección QR guardada para que el administrador configure la correcta.
+
+### Tamaños de etiqueta
+
+- **25 × 15 mm**, QR de 13 mm: opción compacta para mouse/periféricos, recomendada a **300 dpi**. Imprime QR e ID; la ficha al escanear contiene los datos completos.
+- **30 × 20 mm**, QR de 18 mm: alternativa compacta para **203 dpi** y superficies que permitan ese tamaño.
+- **50 × 25 mm**, QR de 21 mm: para PCs, impresoras, monitores y otros activos; imprime además tipo, SKU, responsable y fecha.
+
+Son puntos de partida, no garantías universales. Se conserva margen blanco de cuatro módulos por lado y corrección M. La interfaz verifica al menos tres puntos de impresora por módulo según resolución elegida; una URL larga puede requerir un tamaño mayor. Selecciona Hoja A4 o Rollo/una etiqueta por página. Imprime al 100 % sin ajustar ni encabezados/pies. Prueba lectura real con el móvil, material y controlador elegidos antes del etiquetado completo. En mouse usa una superficie plana sin cubrir sensor, patines ni compartimento de baterías.
+
+Dependencia del servidor: qrcode 8.2, incluida en los instaladores modernos, con licencia y hashes en tools/qr-components.json. No cambia la APK ni los clientes legacy. Solo actualiza el servidor a 0.7.1. Para compilar, build.ps1 prepara esta dependencia en ambos runtimes; para despliegue Python instala requirements-server.txt. El decodificador jsQR de pruebas es exclusivamente de desarrollo, no se distribuye con la aplicación.
+
+Pruebas adicionales: `python -m unittest discover -s tests -p test_ti_audits_qr.py -v`; `python tools/test_ti_ui.py` comprueba la decodificación independiente del SVG QR renderizado y abre la ficha con un navegador sin sesión. No se imprimen etiquetas físicas ni se prueban rutas de usuarios durante estas validaciones.

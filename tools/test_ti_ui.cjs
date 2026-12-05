@@ -1,8 +1,9 @@
 /* Headless, temporary-browser test against the synthetic TI server only. */
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
+const jsQR=require('../.build/qr-test/jsQR.js'),{PNG}=require('pngjs');
 (async()=>{
- const [url,output]=process.argv.slice(2),browser=await chromium.launch({channel:'chrome',headless:true});
+ const [url,output,pcToken]=process.argv.slice(2),browser=await chromium.launch({channel:'chrome',headless:true});
  try{
   const context=await browser.newContext({viewport:{width:1440,height:1050}});
   await context.addInitScript(()=>sessionStorage.setItem('jadPrintAdmin','ti-ui-fixture'));
@@ -20,7 +21,7 @@ const assert=require('node:assert/strict');
   await f.locator('[name=branch_id]').selectOption({label:'EJIDOS'});await f.locator('[name=responsible]').fill('Ana de prueba');await f.locator('[name=area]').fill('Caja');await f.locator('[name=cost]').fill('1500.25');
   await page.locator('#units [name=serial_number]').fill('UI-SERIE-001');await page.locator('#addUnit').click();await page.locator('#units [name=serial_number]').nth(1).fill('UI-SERIE-002');await page.locator('#saveAsset').click();
   await page.locator('#rows tr').filter({hasText:'UI-SERIE-001'}).waitFor();assert.equal(await page.locator('#rows tr').count(),2);
-  await page.locator('#rows input[type=checkbox]').first().check();await page.evaluate(()=>{window.print=()=>{window.__printedLabels=document.querySelectorAll('#labelSheet .asset-label').length;};});await page.locator('#labels').click();assert.equal(await page.evaluate(()=>window.__printedLabels),1);
+  await page.locator('#rows tr').filter({hasText:'UI-SERIE-001'}).locator('input[type=checkbox]').check();await page.locator('.label-settings summary').click();await page.locator('#qrBase').fill('http://10.82.1.2:8765');await page.evaluate(()=>{window.print=()=>{window.__printedLabels=document.querySelectorAll('#labelSheet .asset-label').length;};});const labelResponse=page.waitForResponse(r=>r.url().endsWith('/labels')&&r.request().method()==='POST');await page.locator('#labels').click();const labelData=await (await labelResponse).json();const qrToken=labelData.labels[0].url.split('/').pop();await page.waitForFunction(()=>window.__printedLabels===1);assert.equal(await page.locator('#labelSheet svg').count(),1);await page.locator('#labelSheet').evaluate(n=>{n.style.display='block';n.querySelector('svg').style.width='410px';n.querySelector('svg').style.height='410px';});const qrImage=await page.locator('#labelSheet svg').screenshot({path:output+'/ti-qr-encoded.png'});const png=PNG.sync.read(qrImage),decoded=jsQR(new Uint8ClampedArray(png.data),png.width,png.height);assert.equal(decoded?.data,labelData.labels[0].url);await page.locator('#labelSheet').evaluate(n=>n.style.display='');
   const first=page.locator('#rows tr').filter({hasText:'UI-SERIE-001'});await first.locator('button').click();await page.locator('#detail').waitFor({state:'visible'});
   await page.getByRole('button',{name:'Editar datos',exact:true}).click();await f.locator('[name=description]').fill('Impresora de caja');await f.locator('[name=reason]').fill('Completar descripción');await page.locator('#saveAsset').click();
   await page.locator('#rows tr').filter({hasText:'UI-SERIE-001'}).locator('button').click();
@@ -33,7 +34,10 @@ const assert=require('node:assert/strict');
   const downloadPromise=page.waitForEvent('download');await page.locator('#export').click();const download=await downloadPromise;await download.saveAs(output+'/ti-ui-export.xlsx');
   await page.locator('#clear').click();await page.waitForFunction(()=>document.querySelector('#total').textContent.startsWith('2 unidad'));await page.screenshot({path:output+'/ti-desktop.png',fullPage:true});
   await page.setViewportSize({width:390,height:844});await page.screenshot({path:output+'/ti-mobile.png',fullPage:true});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  const postAudit=async cpu=>{const response=await context.request.post(url+'/api/pc/inventory',{headers:{Authorization:'Bearer '+pcToken},data:{inventory:{platform:'Windows',summary:{manufacturer:'Auditoría fixture',model:'Modelo auditado',serial_number:'UI-AUTO-001',cpu},components:[]}}});assert.equal(response.status(),200);};
+  await postAudit('CPU inicial');await page.locator('#reload').click();await page.locator('#rows tr').filter({hasText:'UI-AUTO-001'}).waitFor();await tab('audits');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.locator('#inventoryRows tr').filter({hasText:'AUDIT-PC'}).getByRole('button',{name:'Ver / editar en inventario'}).click();await page.getByRole('button',{name:'Editar datos',exact:true}).click();await f.locator('[name=responsible]').fill('Responsable de auditoría corregido');await f.locator('[name=reason]').fill('Completar ficha copiada');await page.locator('#saveAsset').click();await page.locator('#rows tr').filter({hasText:'UI-AUTO-001'}).waitFor();await postAudit('CPU actualizada');await page.locator('#reload').click();await page.locator('#rows tr').filter({hasText:'UI-AUTO-001'}).filter({hasText:'Responsable de auditoría corregido'}).waitFor();
+  const reader=await browser.newContext({viewport:{width:390,height:844}}),publicPage=await reader.newPage();await publicPage.goto(url+'/q/'+qrToken);await publicPage.getByText('Luis de prueba',{exact:true}).waitFor();assert.equal(await publicPage.locator('button,input,form,a[href="/"]').count(),0);assert.equal(await publicPage.locator('#login').count(),0);await publicPage.screenshot({path:output+'/ti-qr-public.png',fullPage:true});await reader.close();
   await page.goto(url+'/');await page.getByRole('link',{name:'Inventario de TI →'}).waitFor({state:'visible'});
-  assert.deepEqual(errors,[]);console.log('UI OK: catalog/model, 2 units, labels (no physical print), edit, assignment, transfer, maintenance, retirement, filtered Excel, mobile layout and original console.');
+  assert.deepEqual(errors,[]);console.log('UI OK: independent QR decode, no-login public page, catalog/model, 2 units, labels (no physical print), edit, assignment, transfer, maintenance, retirement, filtered Excel, mobile layout and original console.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

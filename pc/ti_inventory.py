@@ -73,6 +73,9 @@ class Inventory:
               retired_at TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1);
             CREATE TABLE IF NOT EXISTS ti_events(id INTEGER PRIMARY KEY,asset_id TEXT NOT NULL REFERENCES ti_assets(id),action TEXT NOT NULL,reason TEXT NOT NULL,actor TEXT NOT NULL,created_at TEXT NOT NULL,before_json TEXT NOT NULL,after_json TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS ti_maintenance(id INTEGER PRIMARY KEY,asset_id TEXT NOT NULL REFERENCES ti_assets(id),kind TEXT NOT NULL,service_date TEXT NOT NULL,description TEXT NOT NULL,provider TEXT NOT NULL,cost_cents INTEGER NOT NULL,next_review TEXT NOT NULL,actor TEXT NOT NULL,created_at TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS ti_audit_links(device TEXT PRIMARY KEY,asset_id TEXT REFERENCES ti_assets(id),received REAL NOT NULL,payload TEXT NOT NULL,baseline TEXT NOT NULL DEFAULT '{}',error TEXT NOT NULL DEFAULT '');
+            CREATE TABLE IF NOT EXISTS ti_sku_aliases(sku TEXT PRIMARY KEY,asset_id TEXT NOT NULL REFERENCES ti_assets(id));
+            INSERT OR IGNORE INTO ti_sku_aliases SELECT sku,id FROM ti_assets;
             CREATE INDEX IF NOT EXISTS ti_asset_filters ON ti_assets(category_id,branch_id,state);
             CREATE INDEX IF NOT EXISTS ti_asset_history ON ti_events(asset_id,id);
             CREATE INDEX IF NOT EXISTS ti_asset_services ON ti_maintenance(asset_id,service_date);
@@ -84,6 +87,10 @@ class Inventory:
                     sub,name=item.split(':',1)
                     db.execute('INSERT OR IGNORE INTO ti_types(category_id,code,name,name_key) VALUES(?,?,?,?)',(category,sub,name,norm(name)))
             for branch in BRANCHES:self.named(db,'branches',branch)
+        from ti_audits import sync
+        sync(self)
+        from ti_qr import initialize
+        initialize(self)
 
     @contextmanager
     def db(self):
@@ -101,6 +108,13 @@ class Inventory:
         table='ti_'+kind
         db.execute(f'INSERT OR IGNORE INTO {table}(name,name_key) VALUES(?,?)',(name,norm(name)))
         return db.execute(f'SELECT id FROM {table} WHERE name_key=?',(norm(name),)).fetchone()[0]
+
+    def audits(self):
+        data=self.service.inventory_list()
+        with self.service.db() as db:links={r['device']:dict(r) for r in db.execute('SELECT device,asset_id,error FROM ti_audit_links')}
+        for item in data:
+            link=links.get(item['id'],{});item['asset_id']=link.get('asset_id');item['copy_error']=link.get('error','')
+        return {'devices':data}
 
     def catalogs(self):
         with self.service.db() as db:
@@ -185,6 +199,7 @@ class Inventory:
                     values['patrimonial_id']=tag;values['patrimonial_key']=identity(tag)
                 ident=str(uuid.uuid4());values.update(id=ident,created_at=now(),updated_at=now())
                 db.execute('INSERT INTO ti_assets('+','.join(values)+') VALUES('+','.join('?' for _ in values)+')',tuple(values.values()))
+                db.execute('INSERT INTO ti_sku_aliases VALUES(?,?)',(values['sku'],ident))
                 self.event(db,ident,'Alta','Registro de unidad',actor,{},self.row(db,ident));ids.append(ident)
         return {'ids':ids}
 
@@ -194,7 +209,12 @@ class Inventory:
             values=self.fields(db,b)
             if old['state']=='Baja':raise ValueError('Un artículo dado de baja conserva su historial y no admite cambios.')
             if values['state']=='Baja':raise ValueError('Usa Dar de baja para registrar el motivo.')
-            if (values['type_id'],values['category_id'])!=(old['type_id'],old['category_id']):raise ValueError('Categoría y tipo son permanentes para conservar el SKU.')
+            if (values['type_id'],values['category_id'])!=(old['type_id'],old['category_id']):
+                codes=db.execute('SELECT c.code,t.code FROM ti_types t JOIN ti_categories c ON c.id=t.category_id WHERE t.id=?',(values['type_id'],)).fetchone()
+                seq=self.next_number(db,'sku:'+str(values['type_id']))
+                if seq>9999:raise ValueError('Consecutivo agotado para el tipo seleccionado.')
+                values['sku']=f'TI-{codes[0]}-{codes[1]}-{seq:04d}'
+                db.execute('INSERT INTO ti_sku_aliases VALUES(?,?)',(values['sku'],old['id']))
             values.update(self.unit(b))
             if not values['patrimonial_id']:raise ValueError('El ID patrimonial no puede quedar vacío al editar.')
             reason=text(b.get('reason',''),'Motivo del cambio',1000,True)
@@ -247,7 +267,7 @@ class Inventory:
             if filters.get(key):clauses.append('a.'+key+'=?');params.append(text(filters[key],key,120))
         if filters.get('q'):
             q=text(filters['q'],'Búsqueda',200).replace('\\','\\\\').replace('%','\\%').replace('_','\\_')
-            clauses.append('('+' OR '.join(c+" LIKE ? ESCAPE '\\'" for c in ('a.sku','a.patrimonial_id','a.serial_number','a.description','b.name','m.name','a.responsible','a.area','a.location'))+')');params+=['%'+q+'%']*9
+            clauses.append('('+' OR '.join(c+" LIKE ? ESCAPE '\\'" for c in ('a.sku','a.patrimonial_id','a.serial_number','a.description','b.name','m.name','a.responsible','a.area','a.location'))+" OR EXISTS(SELECT 1 FROM ti_sku_aliases z WHERE z.asset_id=a.id AND z.sku LIKE ? ESCAPE '\\')"+')');params+=['%'+q+'%']*10
         return (' WHERE '+' AND '.join(clauses) if clauses else ''),params
 
     def listing(self,filters):
@@ -264,7 +284,10 @@ class Inventory:
             events=[dict(r) for r in db.execute('SELECT * FROM ti_events WHERE asset_id=? ORDER BY id DESC',(ident,))]
             maintenance=[dict(r) for r in db.execute('SELECT * FROM ti_maintenance WHERE asset_id=? ORDER BY service_date DESC,id DESC',(ident,))]
         for e in events:e['before']=json.loads(e.pop('before_json'));e['after']=json.loads(e.pop('after_json'))
-        return dict(asset=asset,events=events,maintenance=maintenance)
+        with self.service.db() as db:
+            sources=[dict(r) for r in db.execute('SELECT l.device,l.received,l.payload,l.error,d.name,d.enabled FROM ti_audit_links l LEFT JOIN devices d ON d.id=l.device WHERE l.asset_id=?',(ident,))]
+        for item in sources:item['inventory']=json.loads(item.pop('payload'))
+        return dict(asset=asset,events=events,maintenance=maintenance,sources=sources)
 
     def reports(self,filters):
         where,args=self.where(filters)

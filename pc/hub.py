@@ -249,6 +249,8 @@ class Service:
                 row=db.execute('SELECT 1 FROM inventory_requests WHERE id=? AND device=?',(request_id,device)).fetchone()
                 if not row:raise PermissionError('Solicitud de auditoría ajena o inexistente.')
             db.execute('INSERT INTO inventories VALUES(?,?,?) ON CONFLICT(device) DO UPDATE SET received=excluded.received,payload=excluded.payload',(device,time.time(),data))
+            from ti_audits import copy
+            copy(self.ti,db,device,payload,time.time())
             if request_id:db.execute("UPDATE inventory_requests SET status='complete' WHERE id=?",(request_id,))
 
     def inventory_list(self):
@@ -522,7 +524,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'0.7.0','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'0.7.1','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
         if method=='GET' and path=='/api/admin/backup.zip':
             if not s.admin(self.token()):raise PermissionError('Se requiere sesión administradora.')
@@ -534,8 +536,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             logo = s.logo()
             self.respond(logo if logo else (Path(__file__).parent/'default-logo.svg').read_bytes(),mime='image/png' if logo else 'image/svg+xml')
             return
-        if method=='GET' and path in ('/ti','/ti.js','/ti.css'):
-            name,mime={'/ti':('ti.html','text/html'),'/ti.js':('ti.js','text/javascript'),'/ti.css':('ti.css','text/css')}[path]
+        if method=='GET' and path.startswith('/q/'):
+            from ti_qr import public_page
+            content=public_page(s.ti,path[3:])
+            self.respond(content if content else b'Ficha no disponible.',status=200 if content else 404,mime='text/html')
+            return
+        if method=='GET' and path in ('/ti','/ti.js','/ti.css','/ti-public.js','/ti_extras.js'):
+            name,mime={'/ti':('ti.html','text/html'),'/ti.js':('ti.js','text/javascript'),'/ti.css':('ti.css','text/css'),'/ti-public.js':('ti-public.js','text/javascript'),'/ti_extras.js':('ti_extras.js','text/javascript')}[path]
             self.respond((Path(__file__).parent/name).read_bytes(),mime=mime)
             return
         if method == 'GET' and path in ('/', '/admin.js'):

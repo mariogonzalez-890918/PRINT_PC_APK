@@ -134,9 +134,9 @@ class TIHttpTest(unittest.TestCase):
     def test_all_inventory_endpoints_require_admin_and_static_assets_work(self):
         pc=self.service.register_pc('Fixture PC',[])
         for token in ['',pc['token']]:
-            for endpoint in ['catalogs','assets','asset?id=unknown','reports','export.xlsx']:
+            for endpoint in ['catalogs','assets','asset?id=unknown','reports','export.xlsx','audits','qr-settings']:
                 self.assertEqual(self.request('/api/admin/ti/'+endpoint,token)[0],403)
-            for endpoint in ['catalog','create','edit','move','maintenance']:self.assertEqual(self.request('/api/admin/ti/'+endpoint,token,{})[0],403)
+            for endpoint in ['catalog','create','edit','move','maintenance','labels','qr-settings','sync-audits']:self.assertEqual(self.request('/api/admin/ti/'+endpoint,token,{})[0],403)
         for path in ['/ti','/ti.css','/ti.js']:
             status,body,headers=self.request(path);self.assertEqual(status,200);self.assertIn("script-src 'self'",headers['Content-Security-Policy']);self.assertTrue(body)
         for endpoint in ['catalogs','assets','reports','export.xlsx']:self.assertEqual(self.request('/api/admin/ti/'+endpoint,'admin-fixture')[0],200)
