@@ -113,6 +113,16 @@ class TIInventoryTest(unittest.TestCase):
         ws=wb['Inventario TI'];self.assertEqual(ws.max_row,2);headers=[c.value for c in ws[1]];cell=ws.cell(2,headers.index('Descripción')+1);self.assertEqual(cell.data_type,'s');self.assertTrue(cell.value.startswith('='))
         self.assertEqual(wb['Movimientos'].max_row,2)
 
+    def test_selection_includes_all_filtered_pages_and_empty_matches(self):
+        ids=self.store.create(dict(self.base,units=[{'serial_number':'FILTER-'+str(i)} for i in range(53)]),self.actor)['ids']
+        other=self.create(serial_number='OTHER',branch_id=self.other_branch)
+        selection=self.store.selection({'q':'FILTER-','branch_id':str(self.branch)})
+        self.assertEqual(selection['total'],53);self.assertEqual({i['id'] for i in selection['items']},set(ids))
+        self.assertEqual(len(self.store.listing({'q':'FILTER-'})['items']),50)
+        self.assertEqual(self.store.selection({})['total'],54)
+        self.assertEqual(self.store.selection({'q':'NO-MATCH'})['items'],[])
+        self.assertNotIn(other,{i['id'] for i in selection['items']})
+
     def test_backup_contains_assets_and_history(self):
         ident=self.create();data=read_backup(server_backup(Path(self.temp.name)))
         snapshot=Path(self.temp.name)/'snapshot.sqlite3';snapshot.write_bytes(data)
@@ -134,7 +144,7 @@ class TIHttpTest(unittest.TestCase):
     def test_all_inventory_endpoints_require_admin_and_static_assets_work(self):
         pc=self.service.register_pc('Fixture PC',[])
         for token in ['',pc['token']]:
-            for endpoint in ['catalogs','assets','asset?id=unknown','reports','export.xlsx','audits','qr-settings']:
+            for endpoint in ['catalogs','assets','asset?id=unknown','reports','export.xlsx','audits','qr-settings','selection']:
                 self.assertEqual(self.request('/api/admin/ti/'+endpoint,token)[0],403)
             for endpoint in ['catalog','create','edit','move','maintenance','labels','qr-settings','sync-audits']:self.assertEqual(self.request('/api/admin/ti/'+endpoint,token,{})[0],403)
         for path in ['/ti','/ti.css','/ti.js']:

@@ -284,3 +284,13 @@ Pruebas adicionales: `python -m unittest discover -s tests -p test_ti_audits_qr.
 La ficha QR muestra la descripción como título y la sucursal en lugar del ID patrimonial y el responsable. Conserva tipo, SKU, estado y fecha de actualización. El ID patrimonial y el responsable permanecen en el inventario administrativo, pero no se muestran en esta ficha pública.
 
 Las etiquetas impresas usan descripción y sucursal. En formato compacto la descripción se resume a 28 caracteres y en el general a 60 para mantener el tamaño elegido; la ficha QR muestra siempre el texto completo. Sin datos se muestra Sin descripción / Sin sucursal. Los enlaces QR ya impresos siguen siendo válidos y muestran el diseño nuevo al actualizar solo el servidor, sin restablecer datos ni generar códigos nuevos.
+
+## Actualización 0.7.3 — selección de etiquetas y responsable en ficha web
+
+En Inventario general puedes usar **Seleccionar todas del filtro** (incluye todas sus páginas y aplica los filtros capturados), **Seleccionar todo el inventario** (incluye artículos fuera del filtro), la casilla del encabezado para seleccionar/quitar la página actual y **Limpiar selección**. El contador indica cuántas unidades están seleccionadas y el alcance. La selección se conserva al cambiar de página; aplicar/limpiar filtros, actualizar el listado o guardar cambios la reinicia. El botón de etiquetas permanece deshabilitado mientras no hay unidades seleccionadas.
+
+Las etiquetas se preparan en bloques de 50 peticiones, conservando una sola impresión final con todas las unidades elegidas y mostrando progreso. Se admiten selecciones de hasta 50,000 artículos, igual que el límite del listado exportable; para un volumen mayor se requieren filtros. Si los filtros o la selección cambian durante la preparación, se detiene para evitar imprimir un conjunto diferente del solicitado.
+
+La **etiqueta impresa** sigue mostrando descripción y sucursal. La **ficha web al escanear**, sin sesión ni acceso a la consola, muestra también **Usuario responsable**, además de descripción, tipo, SKU, sucursal, estado y actualización. Si no hay nombre asignado muestra Sin asignar. El ID patrimonial sigue oculto en la ficha pública. Esta revisión sustituye únicamente la exclusión del responsable de la versión 0.7.2.
+
+Solo se actualiza el servidor a 0.7.3, instalando encima sin restablecer datos. Los QR existentes conservan su enlace. La APK y los clientes XP/Windows 7 no requieren cambio por esta función.

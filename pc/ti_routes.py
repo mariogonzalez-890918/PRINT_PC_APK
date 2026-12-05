@@ -14,6 +14,7 @@ def route(handler,method,path):
         elif endpoint=='audits':result=store.audits()
         elif endpoint=='catalogs':result=store.catalogs()
         elif endpoint=='assets':result=store.listing(filters)
+        elif endpoint=='selection':result=store.selection(filters)
         elif endpoint=='asset':result=store.detail(filters.get('id',''))
         elif endpoint=='reports':result=store.reports(filters)
         elif endpoint=='export.xlsx':

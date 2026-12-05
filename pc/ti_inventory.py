@@ -270,6 +270,13 @@ class Inventory:
             clauses.append('('+' OR '.join(c+" LIKE ? ESCAPE '\\'" for c in ('a.sku','a.patrimonial_id','a.serial_number','a.description','b.name','m.name','a.responsible','a.area','a.location'))+" OR EXISTS(SELECT 1 FROM ti_sku_aliases z WHERE z.asset_id=a.id AND z.sku LIKE ? ESCAPE '\\')"+')');params+=['%'+q+'%']*10
         return (' WHERE '+' AND '.join(clauses) if clauses else ''),params
 
+    def selection(self,filters):
+        where,args=self.where(filters)
+        with self.service.db() as db:
+            items=[dict(r) for r in db.execute('SELECT id,sku FROM ('+SELECT+where+') ORDER BY sku LIMIT 50001',args)]
+        if len(items)>50000:raise ValueError('Hay más de 50,000 unidades. Reduce los filtros para seleccionar por lotes.')
+        return {'items':items,'total':len(items)}
+
     def listing(self,filters):
         where,args=self.where(filters);page=number(filters.get('page',1),'Página',1,1_000_000);size=50
         with self.service.db() as db:

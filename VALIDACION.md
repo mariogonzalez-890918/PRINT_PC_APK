@@ -37,3 +37,12 @@ El proyecto incluye una plantilla opcional de alojamiento Python; no se contrat�
 - Nueve pruebas de auditorías/QR aprobadas con validaciones ajustadas para descripción pública escapada, sucursal visible y responsable/ID patrimonial ausentes de la ficha pública.
 - Flujo Chrome headless aprobado, con decodificador QR independiente y ficha móvil sin sesión: descripción y SAN PABLO visibles, sin nombres de responsables ni PAT-. La etiqueta impresa se comprueba sin impresión física.
 - Instalación y resultado físico en impresora pendientes de validar en destino.
+
+
+## Selección de etiquetas y responsable público 0.7.3 · 4 de diciembre de 2026
+
+- Prueba de selección de 53 resultados filtrados en dos páginas, selección total de inventario, conjuntos vacíos y exclusión de unidades que no coinciden con los filtros. La consulta requiere administrador.
+- Chrome headless: selección por página, persistencia al paginar, selección de todo el filtro e inventario, limpieza, contador y generación de 53 etiquetas mediante dos peticiones de 50 y 3, sin impresión física.
+- La etiqueta mantiene descripción/sucursal sin responsable ni PAT-. La ficha abierta desde otro navegador sin sesión sí muestra el responsable, junto con descripción/sucursal, sin formulario ni acceso a la consola. Se conserva lectura independiente del QR.
+
+- Regresión completa: 101 pruebas Python aprobadas. Ambos runtimes empaquetados verificaron selección de 53 unidades y responsable visible en ficha pública, con datos sintéticos.
