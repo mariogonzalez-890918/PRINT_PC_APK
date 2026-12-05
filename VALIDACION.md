@@ -29,3 +29,11 @@ El proyecto incluye una plantilla opcional de alojamiento Python; no se contrat�
 - Chrome headless: flujo de inventario, auditoría recibida que crea copia editable, edición desde la auditoría y preservación tras un reporte nuevo; QR SVG renderizado leído con jsQR independiente del codificador qrcode; ficha abierta con otro navegador sin sesión y sin formularios, botones ni enlaces a la consola. Diseño móvil comprobado también en la tabla de auditorías.
 - Runtimes x64/x86: copia de auditoría, SQLite, Excel, QR y ficha pública verificados en perfiles temporales. Clientes nativos XP/Windows 7 conservan sus pruebas de protocolo e inventario aprobadas.
 - Las pruebas usan datos sintéticos y no imprimen físicamente. Pendiente validar instalación, controlador, material, tamaño y lectura con móviles reales. No se han probado las rutas LAN/VPN de usuarios; una URL del QR debe ser alcanzable desde ambas redes. No se modifica ninguna red ni firewall.
+
+
+## Presentación QR y etiquetas 0.7.2 · 4 de diciembre de 2026
+
+- La descripción sustituye al ID patrimonial como encabezado y la sucursal sustituye al responsable. Los campos administrativos se conservan en el inventario.
+- Nueve pruebas de auditorías/QR aprobadas con validaciones ajustadas para descripción pública escapada, sucursal visible y responsable/ID patrimonial ausentes de la ficha pública.
+- Flujo Chrome headless aprobado, con decodificador QR independiente y ficha móvil sin sesión: descripción y SAN PABLO visibles, sin nombres de responsables ni PAT-. La etiqueta impresa se comprueba sin impresión física.
+- Instalación y resultado físico en impresora pendientes de validar en destino.

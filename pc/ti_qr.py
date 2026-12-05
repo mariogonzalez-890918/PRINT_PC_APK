@@ -47,7 +47,7 @@ def labels(store,body):
             qr=qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M,border=4);qr.add_data(url);qr.make(fit=True)
             latest=db.execute('SELECT max(received) FROM ti_audit_links WHERE asset_id=?',(ident,)).fetchone()[0]
             updated=max(asset['updated_at'],datetime.fromtimestamp(latest,timezone.utc).isoformat()) if latest else asset['updated_at']
-            result.append(dict(id=ident,url=url,matrix=qr.get_matrix(),sku=asset['sku'],patrimonial_id=asset['patrimonial_id'],equipment_type=asset['equipment_type'],responsible=asset['responsible'],updated_at=updated))
+            result.append(dict(id=ident,url=url,matrix=qr.get_matrix(),sku=asset['sku'],patrimonial_id=asset['patrimonial_id'],equipment_type=asset['equipment_type'],description=asset['description'],branch=asset['branch'],updated_at=updated))
     return {'labels':result}
 
 def public_page(store,token):
@@ -58,6 +58,6 @@ def public_page(store,token):
         asset=store.row(db,r[0]);latest=db.execute('SELECT max(received) FROM ti_audit_links WHERE asset_id=?',(r[0],)).fetchone()[0]
     updated=max(asset['updated_at'],datetime.fromtimestamp(latest,timezone.utc).isoformat()) if latest else asset['updated_at']
     esc=lambda s:html.escape(str(s),quote=True)
-    pairs=[('Tipo de equipo',asset['equipment_type']),('SKU',asset['sku']),('ID patrimonial',asset['patrimonial_id']),('Responsable',asset['responsible'] or 'Sin asignar'),('Estado',asset['state'])]
+    pairs=[('Tipo de equipo',asset['equipment_type']),('SKU',asset['sku']),('Sucursal',asset['branch'] or 'Sin sucursal'),('Estado',asset['state'])]
     fields=''.join('<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>' for k,v in pairs)
-    return ('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Ficha de equipo · PRINTER-TAB</title><link rel="stylesheet" href="/ti.css"></head><body><header><span class="brand">PRINTER-TAB · Inventario de TI</span></header><main style="max-width:750px"><section class="panel"><p class="eyebrow">FICHA DE SOLO LECTURA</p><h1>'+esc(asset['patrimonial_id'])+'</h1><dl class="detail-grid">'+fields+'<div><dt>Día de actualización</dt><dd><time datetime="'+esc(updated)+'">'+esc(updated)+' (UTC)</time></dd></div></dl><p class="muted">Información actual del inventario.</p></section><footer>Aplicaciones gestionadas, desarrolladas y administradas por Área de TI GMP · sistemas@grupomipan.com</footer></main><script src="/ti-public.js"></script></body></html>').encode()
+    return ('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Ficha de equipo · PRINTER-TAB</title><link rel="stylesheet" href="/ti.css"></head><body><header><span class="brand">PRINTER-TAB · Inventario de TI</span></header><main style="max-width:750px"><section class="panel"><p class="eyebrow">FICHA DE SOLO LECTURA</p><h1 class="qr-description">'+esc(asset['description'] or 'Sin descripción')+'</h1><dl class="detail-grid">'+fields+'<div><dt>Día de actualización</dt><dd><time datetime="'+esc(updated)+'">'+esc(updated)+' (UTC)</time></dd></div></dl><p class="muted">Información actual del inventario.</p></section><footer>Aplicaciones gestionadas, desarrolladas y administradas por Área de TI GMP · sistemas@grupomipan.com</footer></main><script src="/ti-public.js"></script></body></html>').encode()

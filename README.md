@@ -278,3 +278,9 @@ Son puntos de partida, no garantías universales. Se conserva margen blanco de c
 Dependencia del servidor: qrcode 8.2, incluida en los instaladores modernos, con licencia y hashes en tools/qr-components.json. No cambia la APK ni los clientes legacy. Solo actualiza el servidor a 0.7.1. Para compilar, build.ps1 prepara esta dependencia en ambos runtimes; para despliegue Python instala requirements-server.txt. El decodificador jsQR de pruebas es exclusivamente de desarrollo, no se distribuye con la aplicación.
 
 Pruebas adicionales: `python -m unittest discover -s tests -p test_ti_audits_qr.py -v`; `python tools/test_ti_ui.py` comprueba la decodificación independiente del SVG QR renderizado y abre la ficha con un navegador sin sesión. No se imprimen etiquetas físicas ni se prueban rutas de usuarios durante estas validaciones.
+
+## Actualización 0.7.2 — descripción y sucursal en etiquetas y ficha QR
+
+La ficha QR muestra la descripción como título y la sucursal en lugar del ID patrimonial y el responsable. Conserva tipo, SKU, estado y fecha de actualización. El ID patrimonial y el responsable permanecen en el inventario administrativo, pero no se muestran en esta ficha pública.
+
+Las etiquetas impresas usan descripción y sucursal. En formato compacto la descripción se resume a 28 caracteres y en el general a 60 para mantener el tamaño elegido; la ficha QR muestra siempre el texto completo. Sin datos se muestra Sin descripción / Sin sucursal. Los enlaces QR ya impresos siguen siendo válidos y muestran el diseño nuevo al actualizar solo el servidor, sin restablecer datos ni generar códigos nuevos.
