@@ -1,11 +1,12 @@
 """Package the four compatible installers; never runs them."""
 from pathlib import Path
 import hashlib
+import json
 import zipfile
-ROOT=Path(__file__).resolve().parents[1];DIST=ROOT/'dist';VERSION='0.8.2'
+ROOT=Path(__file__).resolve().parents[1];DIST=ROOT/'dist';VERSION='0.8.3'
 installers=['PRINTER-TAB-Instalador-'+VERSION+suffix+'.exe' for suffix in ('','-x86','-XP-x86','-Windows7-x86')]
 apk='PRINTER-TAB-Android-0.6.3.apk';kit='PRINTER-TAB-Kit-Actualizacion-'+VERSION+'.zip'
-readme='''PRINTER-TAB 0.8.2 - Kit de actualizacion de PCs
+readme='''PRINTER-TAB 0.8.3 - Kit de actualizacion de PCs
 Aplicaciones gestionadas, desarrolladas y administradas por Area de TI GMP
 sistemas@grupomipan.com
 
@@ -32,11 +33,16 @@ APK 0.6.3 se incluye sin cambios. No es necesario reinstalarla por estas mejoras
 Fuente e instrucciones: https://github.com/mariogonzalez-890918/PRINT_PC_APK
 '''
 def manifest(names):return ''.join(hashlib.sha256((DIST/name).read_bytes()).hexdigest()+'  '+name+'\n' for name in names)
+catalog_name='update-manifest-'+VERSION+'.json'
+catalog={'repository':'mariogonzalez-890918/PRINT_PC_APK','tag_name':'v'+VERSION,'draft':False,'prerelease':False,'assets':[]}
+for name in installers:
+    data=(DIST/name).read_bytes();catalog['assets'].append(dict(name=name,state='uploaded',browser_download_url='https://github.com/'+catalog['repository']+'/releases/download/v'+VERSION+'/'+name,size=len(data),digest='sha256:'+hashlib.sha256(data).hexdigest()))
+(DIST/catalog_name).write_text(json.dumps(catalog,ensure_ascii=False,indent=2),encoding='utf-8')
 with zipfile.ZipFile(DIST/kit,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
-    for name in installers+[apk]:archive.write(DIST/name,name)
+    for name in installers+[apk,catalog_name]:archive.write(DIST/name,name)
     archive.write(ROOT/'tools/Actualizar-PRINTER-TAB.cmd','Actualizar-PRINTER-TAB.cmd')
     archive.writestr('LEEME.txt',readme.replace('\n','\r\n').encode('ascii'))
     archive.writestr('SHA256SUMS.txt',manifest(installers+[apk]))
-(DIST/('SHA256SUMS-'+VERSION+'.txt')).write_text(manifest(installers+[apk,kit]),encoding='ascii')
+(DIST/('SHA256SUMS-'+VERSION+'.txt')).write_text(manifest(installers+[apk,kit,catalog_name]),encoding='ascii')
 with zipfile.ZipFile(DIST/kit) as archive:assert archive.testzip() is None
 print('Kit y SHA256 listos; cuatro instaladores y APK sin cambios.')

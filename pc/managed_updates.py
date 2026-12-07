@@ -65,15 +65,14 @@ class SafeRedirect(urllib.request.HTTPRedirectHandler):
         if p.scheme!='https' or p.hostname not in ('github.com','release-assets.githubusercontent.com','objects.githubusercontent.com'):raise ValueError('Redirección de paquete no autorizada.')
         return super().redirect_request(req,fp,code,msg,headers,newurl)
 def release_assets(v):
-    version(v)
-    req=urllib.request.Request('https://api.github.com/repos/'+REPO+'/releases/tags/v'+v,headers={'User-Agent':'PRINTER-TAB-managed-update','Accept':'application/vnd.github+json'})
-    try:
-        with urllib.request.urlopen(req,timeout=30) as r:raw=r.read(1024*1024+1)
-    except (urllib.error.URLError,TimeoutError) as error:raise ValueError('No se pudo consultar la versión oficial en GitHub. Comprueba que esté publicada y que exista conexión HTTPS.') from error
-    if len(raw)>1024*1024:raise ValueError('Metadatos de versión demasiado grandes.')
-    data=json.loads(raw)
-    if data.get('draft') or data.get('prerelease') or data.get('tag_name')!='v'+v:raise ValueError('Solo versiones estables publicadas.')
-    return data.get('assets',[])
+    from update_catalog import read
+    return read(v)
+
+def check_release(body):
+    target=body.get('version');version(target);assets=release_assets(target)
+    names=[package(assets,target,arch)['name'] for arch in ('x64','x86')]
+    return {'ok':True,'version':target,'packages':names,'message':'El servidor pudo consultar v'+target+' y sus paquetes x64/x86. Los clientes deben tener también salida HTTPS a GitHub.'}
+
 def package(assets,v,arch):
     if arch not in ('x64','x86'):raise ValueError('Arquitectura no admitida.')
     name='PRINTER-TAB-Instalador-'+v+('-x86' if arch=='x86' else '')+'.exe'
@@ -81,19 +80,30 @@ def package(assets,v,arch):
     expected='https://github.com/'+REPO+'/releases/download/v'+v+'/'+name
     if not item or item.get('browser_download_url')!=expected or item.get('state')!='uploaded' or not re.fullmatch('sha256:[0-9a-f]{64}',item.get('digest','')) or not isinstance(item.get('size'),int) or not 0<item['size']<=MAX_PACKAGE:raise ValueError('Paquete oficial incompleto o no válido para '+arch+'.')
     return item
+def candidate(db,device,target):
+    row=db.execute('SELECT d.name,d.enabled,v.* FROM devices d LEFT JOIN device_versions v ON v.device=d.id WHERE d.id=? AND d.role=?',(device,'pc')).fetchone()
+    if not row:raise ValueError('PC inexistente.')
+    if not row['enabled'] or not row['capable'] or row['server_host']:return row,row['name']+': requiere instalación inicial/manual o es servidor.'
+    if version(row['version'])>=version(target):return row,row['name']+': ya está en esa versión o una posterior.'
+    if db.execute("SELECT 1 FROM managed_updates WHERE device=? AND status NOT IN ('completed','error')",(device,)).fetchone():return row,row['name']+': ya tiene una actualización pendiente.'
+    return row,''
+
 def schedule(service,b):
     ids=b.get('devices');target=b.get('version');version(target)
     if not isinstance(ids,list) or not 1<=len(ids)<=1000 or not all(isinstance(i,str) for i in ids):raise ValueError('Selecciona de 1 a 1,000 PCs.')
-    assets=release_assets(target);created=0;skipped=[]
-    with service.lock,service.db() as db:
+    created=0;skipped=[];eligible=[]
+    with service.db() as db:
         for device in dict.fromkeys(ids):
-            row=db.execute('SELECT d.name,d.enabled,v.* FROM devices d LEFT JOIN device_versions v ON v.device=d.id WHERE d.id=? AND d.role=?',(device,'pc')).fetchone()
-            if not row:raise ValueError('PC inexistente.')
-            if not row['enabled'] or not row['capable'] or row['server_host']:
-                skipped.append(row['name']+': requiere instalación inicial/manual o es servidor.');continue
-            if version(row['version'])>=version(target):skipped.append(row['name']+': ya está en esa versión o una posterior.');continue
+            row,reason=candidate(db,device,target)
+            if reason:skipped.append(reason)
+            else:eligible.append(device)
+    if not eligible:return {'scheduled':0,'skipped':skipped}
+    assets=release_assets(target)
+    with service.lock,service.db() as db:
+        for device in eligible:
+            row,reason=candidate(db,device,target)
+            if reason:skipped.append(reason);continue
             package(assets,target,row['architecture'])
-            if db.execute("SELECT 1 FROM managed_updates WHERE device=? AND status NOT IN ('completed','error')",(device,)).fetchone():skipped.append(row['name']+': ya tiene una actualización pendiente.');continue
             db.execute('INSERT INTO managed_updates VALUES(?,?,?,?,?,?,?)',(str(uuid.uuid4()),device,target,'queued','Esperando conexión del agente',time.time(),time.time()));created+=1
     return {'scheduled':created,'skipped':skipped}
 def heartbeat(home):
