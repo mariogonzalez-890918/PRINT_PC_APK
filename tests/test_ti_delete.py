@@ -11,7 +11,7 @@ class DeleteTest(unittest.TestCase):
         ident=self.create(serial_number='DELETE-1');other=self.create(serial_number='KEEP-1')
         self.store.maintain(dict(id=ident,version=1,kind='Preventivo',service_date='2026-01-01',description='Limpieza',provider='TI',cost='0'),self.actor)
         token=labels(self.store,{'ids':[ident],'base_url':'http://10.0.0.1:8765'})['labels'][0]['url'].split('/')[-1]
-        result=delete(self.store,{'ids':[ident],'confirm':True},self.actor);self.assertEqual(result['deleted'],1);self.assertIsNone(public_page(self.store,token));self.assertEqual(self.store.listing({})['items'][0]['id'],other)
+        result=delete(self.store,{'ids':[ident],'confirm':True},self.actor);self.assertEqual(result['deleted'],1);self.assertIn('Suspendido',public_page(self.store,token).decode());self.assertEqual(self.store.listing({})['items'][0]['id'],other)
         with self.service.db() as db:
             for table in ('ti_events','ti_maintenance','ti_audit_links','ti_sku_aliases','ti_qr_tokens'):self.assertEqual(db.execute('SELECT count(*) FROM '+table+' WHERE asset_id=?',(ident,)).fetchone()[0],0)
             self.assertEqual(db.execute('SELECT actor FROM ti_deletions WHERE asset_id=?',(ident,)).fetchone()[0],self.actor)

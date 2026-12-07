@@ -537,7 +537,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'0.8.4','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'0.9.0','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
         if method=='GET' and path=='/api/admin/backup.zip':
             if not s.admin(self.token()):raise PermissionError('Se requiere sesión administradora.')
@@ -549,6 +549,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             logo = s.logo()
             self.respond(logo if logo else (Path(__file__).parent/'default-logo.svg').read_bytes(),mime='image/png' if logo else 'image/svg+xml')
             return
+        if path.startswith('/api/qr/'):
+            from ti_qr_routes import route
+            route(self,method,path);return
         if method=='GET' and path.startswith('/q/'):
             from ti_qr import public_page
             content=public_page(s.ti,path[3:])

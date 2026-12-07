@@ -42,6 +42,7 @@ class BackupResetTest(unittest.TestCase):
         self.s.save_inventory(self.pc['id'],{'platform':'Windows','summary':{'model':'Synthetic'},'components':[]})
         with self.s.db() as db:
             db.execute("INSERT INTO sessions VALUES('test-session',9999999999)")
+            db.execute("INSERT INTO ti_qr_sessions VALUES('test-scope','AAAAAAAAAAAAAAAA','demo@example.test','stamp',9999999999)")
             db.execute("INSERT INTO codes VALUES('test-code','pc',9999999999)")
             printer=db.execute('SELECT id FROM printers').fetchone()[0]
             db.execute('INSERT INTO grants VALUES(?,?)',(self.pc['id'],printer))
@@ -56,6 +57,7 @@ class BackupResetTest(unittest.TestCase):
             self.assertEqual(0,db.execute('SELECT enabled FROM devices').fetchone()[0])
             self.assertEqual(0,db.execute('SELECT count(*) FROM grants').fetchone()[0])
             self.assertEqual(0,db.execute('SELECT count(*) FROM sessions').fetchone()[0])
+            self.assertEqual(0,db.execute('SELECT count(*) FROM ti_qr_sessions').fetchone()[0])
             self.assertEqual('unknown',db.execute('SELECT status FROM jobs').fetchone()[0])
             self.assertEqual(1,db.execute('SELECT count(*) FROM inventories').fetchone()[0])
     def test_restore_refuses_to_overwrite_existing_configuration(self):

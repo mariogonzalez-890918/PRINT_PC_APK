@@ -3,7 +3,7 @@
 All mutations are atomic, use immutable SKU, and append history. Native device
 audits, print permissions and jobs are intentionally outside this ledger.
 """
-from contextlib import contextmanager
+from contextlib import contextmanager,nullcontext
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 import io
@@ -193,11 +193,11 @@ class Inventory:
         if not r:raise ValueError('Artículo inexistente.')
         return dict(r)
 
-    def create(self,b,actor):
+    def create(self,b,actor,db=None):
         units=b.get('units',[{k:b.get(k,'') for k in ('serial_number','patrimonial_id')}])
         if not isinstance(units,list) or not 1<=len(units)<=100 or not all(isinstance(u,dict) for u in units):raise ValueError('Captura de 1 a 100 unidades.')
         ids=[]
-        with self.db() as db:
+        with self.db() if db is None else nullcontext(db) as db:
             base=self.fields(db,b)
             if base['state']=='Baja':raise ValueError('Registra primero el artículo y usa Dar de baja para documentar el motivo.')
             codes=db.execute('SELECT c.code,t.code FROM ti_types t JOIN ti_categories c ON c.id=t.category_id WHERE t.id=?',(base['type_id'],)).fetchone()
@@ -246,7 +246,10 @@ class Inventory:
             old=self.row(db,b.get('id'));self.version(old,b)
             if old['state']=='Baja':raise ValueError('El artículo ya está dado de baja.')
             values={}
-            if action=='Baja':values.update(state='Baja',retired_at=now())
+            if action=='Baja':
+                values.update(state='Baja',retired_at=now())
+                from ti_qr_lifecycle import suspend
+                suspend(db,old['id'],actor)
             else:
                 branch=number(b.get('branch_id'),'Sucursal')
                 if not db.execute('SELECT 1 FROM ti_branches WHERE id=?',(branch,)).fetchone():raise ValueError('Sucursal inexistente.')

@@ -16,7 +16,7 @@ class UpdateHttpTest(unittest.TestCase):
         pc=self.service.register_pc('Cliente 0.8.0',[])
         heartbeat=dict(app_version='0.8.0',architecture='x86',update_capable=True,server_host=False,os_name='Windows fixture')
         self.assertEqual(self.request('/api/pc/heartbeat',pc['token'],heartbeat)[0],200)
-        version='0.9.0';name='PRINTER-TAB-Instalador-'+version+'-x86.exe';asset=dict(name=name,state='uploaded',size=1,digest='sha256:'+'0'*64,browser_download_url='https://github.com/'+updates.REPO+'/releases/download/v'+version+'/'+name)
+        version='1.0.0';name='PRINTER-TAB-Instalador-'+version+'-x86.exe';asset=dict(name=name,state='uploaded',size=1,digest='sha256:'+'0'*64,browser_download_url='https://github.com/'+updates.REPO+'/releases/download/v'+version+'/'+name)
         with patch.object(updates,'release_assets',return_value=[asset]):
             status,raw,_=self.request('/api/admin/updates/schedule','admin-fixture',dict(devices=[pc['id']],version=version))
         self.assertEqual(status,200);self.assertEqual(json.loads(raw)['scheduled'],1)
@@ -28,27 +28,27 @@ class UpdateHttpTest(unittest.TestCase):
 class UpdateTest(unittest.TestCase):
     setUp=fixtures.TIInventoryTest.setUp
     def metadata(self,arch='x64',data=b'fake installer, never executed'):
-        v='0.9.0';name='PRINTER-TAB-Instalador-'+v+('-x86' if arch=='x86' else '')+'.exe'
+        v='1.0.0';name='PRINTER-TAB-Instalador-'+v+('-x86' if arch=='x86' else '')+'.exe'
         return dict(name=name,state='uploaded',browser_download_url='https://github.com/'+updates.REPO+'/releases/download/v'+v+'/'+name,size=len(data),digest='sha256:'+hashlib.sha256(data).hexdigest())
     def test_origin_digest_and_architecture(self):
-        item=self.metadata();self.assertEqual(updates.package([item],'0.9.0','x64'),item)
+        item=self.metadata();self.assertEqual(updates.package([item],'1.0.0','x64'),item)
         for key,value in [('digest','sha256:bad'),('browser_download_url','https://example.test/a.exe'),('size',updates.MAX_PACKAGE+1),('state','new')]:
-            with self.assertRaises(ValueError):updates.package([dict(item,**{key:value})],'0.9.0','x64')
-        with self.assertRaises(ValueError):updates.package([item],'0.9.0','x86')
-        with self.assertRaises(ValueError):updates.version('0.9.0/../../test')
+            with self.assertRaises(ValueError):updates.package([dict(item,**{key:value})],'1.0.0','x64')
+        with self.assertRaises(ValueError):updates.package([item],'1.0.0','x86')
+        with self.assertRaises(ValueError):updates.version('1.0.0/../../test')
         with self.assertRaises(ValueError):updates.SafeRedirect().redirect_request(None,None,302,'',{},'http://github.com/test')
     def test_schedule_bootstrap_server_and_version_confirmation(self):
         ids=[]
         for name,capable,server in [('Modern',True,False),('Legacy',False,False),('Server',True,True)]:
             pc=self.service.register_pc(name,[]);ids.append(pc['id']);updates.report_version(self.service,pc['id'],dict(app_version='0.8.0',architecture='x86',update_capable=capable,server_host=server,os_name='Windows fixture'))
-        with patch.object(updates,'release_assets',return_value=[self.metadata('x86')]):result=updates.schedule(self.service,dict(devices=ids,version='0.9.0'))
+        with patch.object(updates,'release_assets',return_value=[self.metadata('x86')]):result=updates.schedule(self.service,dict(devices=ids,version='1.0.0'))
         self.assertEqual(result['scheduled'],1);self.assertEqual(len(result['skipped']),2);task=updates.pending(self.service,ids[0]);self.assertIsNotNone(task)
         with self.assertRaises(PermissionError):updates.status(self.service,ids[1],dict(id=task['id'],status='ready'))
-        updates.report_version(self.service,ids[0],dict(app_version='0.9.0',architecture='x86'));self.assertIsNone(updates.pending(self.service,ids[0]))
+        updates.report_version(self.service,ids[0],dict(app_version='1.0.0',architecture='x86'));self.assertIsNone(updates.pending(self.service,ids[0]))
         self.assertEqual(next(d for d in updates.fleet(self.service)['devices'] if d['id']==ids[0])['os_name'],'')
     def test_stage_integrity_and_print_job_deferral(self):
         with tempfile.TemporaryDirectory() as folder:
-            home=Path(folder)/'agent';home.mkdir();config={'server_id':'test-server'};(home/'agent.json').write_text(json.dumps(config));task={'id':'12345678-1234-1234-1234-123456789abc','version':'0.9.0'};payload=b'fake installer, never executed'
+            home=Path(folder)/'agent';home.mkdir();config={'server_id':'test-server'};(home/'agent.json').write_text(json.dumps(config));task={'id':'12345678-1234-1234-1234-123456789abc','version':'1.0.0'};payload=b'fake installer, never executed'
             class Opener:
                 def open(self,*a,**kw):return io.BytesIO(payload)
             with patch.object(updates,'release_assets',return_value=[self.metadata()]),patch.object(updates.urllib.request,'build_opener',return_value=Opener()):record=updates.stage(home,config,task)

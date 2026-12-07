@@ -93,7 +93,7 @@ def authorize(handler,method,path):
     if method=='GET' and path in reads:return user
     if role=='auditor':reject(handler,'El perfil Auditor solo puede consultar el inventario y sus reportes.')
     if method=='GET' and path in ('/api/admin/state','/api/admin/updates','/api/admin/network-addresses','/api/admin/ti/qr-settings','/api/admin/ti/import-template.xlsx'):return user
-    writes={'/api/admin/ti/'+p for p in ('catalog','create','edit','move','maintenance','labels','sync-audits','import-preview','import-commit')}
+    writes={'/api/admin/ti/'+p for p in ('catalog','create','edit','move','maintenance','labels','qr-blank','sync-audits','import-preview','import-commit')}
     writes.update('/api/admin/'+p for p in ('device/branch','inventory/request','register-pc','code','device','printer-sharing','grants'))
     if method=='POST' and path in writes:
         if path=='/api/admin/ti/move' and handler.body_json().get('action')=='Baja':reject(handler,'Sistemas no puede dar de baja activos.')

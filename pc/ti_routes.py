@@ -28,6 +28,9 @@ def route(handler,method,path):
             handler.respond(store.excel(filters),mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');return
         else:raise ValueError('Consulta de Inventario TI inexistente.')
     elif method=='POST':
+        if endpoint=='qr-blank':
+            from ti_qr import blank_labels
+            handler.respond(blank_labels(store,handler.body_json()));return
         if endpoint=='authorize-detection':
             if handler.principal['role']!='administrador':raise PermissionError('Solo Administrador puede autorizar detecciones.')
             from ti_delete import authorize

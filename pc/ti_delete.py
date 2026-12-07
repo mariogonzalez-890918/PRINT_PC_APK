@@ -27,7 +27,9 @@ def delete(store,body,actor):
             for source in db.execute('SELECT device FROM ti_audit_links WHERE asset_id=?',(ident,)).fetchall():
                 db.execute('INSERT OR REPLACE INTO ti_excluded_sources(device,deleted_at,actor,asset_name,sku) VALUES(?,?,?,?,?)',(source['device'],stamp,actor,asset['description'],asset['sku']))
             # Keep original device audits/print permissions; remove this asset and its dependents.
-            for table in ('ti_qr_tokens','ti_sku_aliases','ti_maintenance','ti_events','ti_audit_links'):
+            from ti_qr_lifecycle import suspend
+            suspend(db,ident,actor,detach=True)
+            for table in ('ti_sku_aliases','ti_maintenance','ti_events','ti_audit_links'):
                 db.execute('DELETE FROM '+table+' WHERE asset_id=?',(ident,))
             db.execute('INSERT INTO ti_deletions VALUES(?,?,?,?)',(ident,asset['sku'],stamp,actor))
             db.execute('DELETE FROM ti_assets WHERE id=?',(ident,))

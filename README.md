@@ -369,3 +369,22 @@ Si Python/OpenSSL rechaza el certificado de GitHub en Windows, los metadatos y d
 Se mantienen validación de certificados/nombre de servidor por Windows, TLS 1.2/1.3, destinos HTTPS fijos, revisión manual de cada redirección, límites de lectura, tamaño oficial y SHA256 del binario. No se usa ninguna opción para ignorar certificados, no se modifica el almacén de confianza de Windows ni se desactiva el antivirus. No se envían credenciales Windows automáticamente. Si Windows también rechaza el certificado, la operación sigue bloqueada y debe revisarse la cadena de confianza o el proxy autorizado.
 
 Instala **0.8.4 en el servidor** y recarga la consola. En Actualizar PCs escribe `0.8.4` y pulsa Comprobar versión desde el servidor. Los clientes modernos también necesitan 0.8.4 para disponer de este respaldo en su descarga; si su conexión anterior falla, instala esa primera actualización manualmente con el kit. XP/7 siguen utilizando su edición nativa manual. Se comprobó una consulta real WinHTTP desde el equipo de desarrollo; aún debe probarse en el servidor remoto que mostró el error.
+
+## QR reutilizable, activación y etiqueta cuadrada · 0.9.0
+
+La ficha del navegador muestra **SKU, Tipo de equipo, Marca, Modelo, Nombre del equipo, Sucursal, Área y Estado**, conservando responsable y día de actualización. Su lectura activa sigue sin requerir APK ni acceso a la consola. El ID patrimonial, serie y datos económicos no se publican.
+
+La etiqueta distingue **Activo**, **Por activar** (sin equipo asignado), **Inactivo** (vinculado pero sin mostrar datos) y **Suspendido**. Dar de baja o eliminar un activo **conserva su QR** y lo suspende. Al eliminar, deja de apuntar al registro borrado; puede asignarse a otro activo. Al dar de baja, mantiene el vínculo para una eventual reactivación. La migración conserva los enlaces ya impresos y suspende los de equipos que ya estaban de baja.
+
+Al escanear, abre **Gestionar QR con clave** y valida correo/contraseña de **Administrador o Sistemas**. Auditor no puede gestionar etiquetas. Es un acceso de 10 minutos limitado a ese QR; no abre una sesión de consola y se invalida si cambia la clave/perfil o se desactiva el usuario. La aplicación no guarda la clave en el QR. Puedes:
+
+- Activar o inactivar la etiqueta vinculada y suspenderla para un uso posterior.
+- Buscar un activo vigente por SKU/nombre/serie y **reasignar el mismo QR**.
+- **Registrar un equipo nuevo** desde la ficha móvil: categoría/tipo, marca/modelo (existentes o nuevos), nombre, sucursal, área, responsable, serie y estado. SKU e ID patrimonial se generan automáticamente; registro y vinculación son una sola transacción, sin duplicar series.
+- **Reactivar el equipo vinculado dado de baja y su QR**, confirmando el regreso del activo a Operativo. Se conserva su identidad e historial. Si el registro fue eliminado, se elige otro o se crea uno nuevo; no se recupera su historial borrado.
+
+Cada acción comprueba de nuevo el perfil y la revisión de la etiqueta para evitar sobrescribir cambios concurrentes, y deja registro de actor/fecha. Todas las copias impresas de un mismo QR pasan a mostrar el equipo al que se reasigne. Las etiquetas eliminadas por versiones anteriores a 0.9.0 pueden registrarse nuevamente al escanear su enlace válido y autorizarlo; no se restauran por ello sus datos borrados. Las exclusiones de detección automática permanecen independientes y no se levantan al reutilizar una etiqueta.
+
+En **Etiquetas QR · dirección y tamaño**, el formato predeterminado es **Solo QR: 25 × 25 mm (2.5 × 2.5 cm)**: borde negro de 0.2 mm, QR con margen blanco y sin texto, logo, SKU ni nombres impresos. Disponible para A4 o rollo, al 100 % de escala. Los formatos anteriores siguen disponibles. **Imprimir QR por activar · 25 × 25 mm** genera de 1 a 100 etiquetas sin asignar, sin seleccionar activos; posteriormente se activan desde el teléfono. El margen blanco debe conservarse. Se verificó el QR renderizado a 203 y 300 dpi, pero se debe comprobar la impresión física con el controlador, adhesivo y papel elegidos.
+
+Para estas funciones basta **actualizar el servidor a 0.9.0**, con el mismo usuario e instalando encima sin restablecer datos, y recargar la consola. APK 0.6.3 y clientes actuales siguen funcionando. La dirección impresa del servidor debe seguir siendo accesible desde LAN/VPN: cambiar la IP no modifica el papel ni el enlace ya impreso.

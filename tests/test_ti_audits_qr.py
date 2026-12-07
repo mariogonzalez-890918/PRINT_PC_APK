@@ -92,7 +92,7 @@ class AuditCopyTest(unittest.TestCase):
         newer=json.loads(json.dumps(self.report));newer['summary']['model']='No debe reemplazar la baja';self.service.save_inventory(self.pc['id'],newer)
         self.assertEqual(self.asset(a['id'])['state'],'Baja');self.assertNotEqual(self.asset(a['id'])['model'],'No debe reemplazar la baja')
         with self.service.db() as db:db.execute('UPDATE devices SET enabled=0 WHERE id=?',(self.pc['id'],))
-        self.service.delete_device(self.pc['id'],self.pc['id']);self.assertIn('Baja',public_page(self.store,token).decode());self.assertEqual(len(self.store.detail(a['id'])['sources']),1)
+        self.service.delete_device(self.pc['id'],self.pc['id']);self.assertIn('Suspendido',public_page(self.store,token).decode());self.assertEqual(len(self.store.detail(a['id'])['sources']),1)
 
 class QRHttpTest(unittest.TestCase):
     setUp=fixtures.TIHttpTest.setUp

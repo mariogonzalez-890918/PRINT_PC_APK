@@ -3,15 +3,15 @@
 #endif
 #if TargetArch == "x86"
   #define PackagePath "..\.build\package-x86"
-  #define InstallerName "PRINTER-TAB-Instalador-0.8.4-x86"
+  #define InstallerName "PRINTER-TAB-Instalador-0.9.0-x86"
 #else
   #define PackagePath "..\.build\package"
-  #define InstallerName "PRINTER-TAB-Instalador-0.8.4"
+  #define InstallerName "PRINTER-TAB-Instalador-0.9.0"
 #endif
 [Setup]
 AppId={{35063ED7-9DB3-45CD-BE74-BFAF9F15BBE9}
 AppName=PRINTER-TAB
-AppVersion=0.8.4
+AppVersion=0.9.0
 MinVersion=10.0
 AppPublisher=Área de TI GMP
 DefaultDirName={localappdata}\Programs\PRINTER-TAB
