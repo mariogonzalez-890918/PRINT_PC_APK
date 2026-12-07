@@ -8,6 +8,10 @@ def route(handler,method,path):
     filters={key:values[0] for key,values in query.items()}
     endpoint=path.removeprefix('/api/admin/ti/')
     if method=='GET':
+        if endpoint=='excluded':
+            if handler.principal['role']!='administrador':raise PermissionError('Solo Administrador puede autorizar detecciones.')
+            from ti_delete import excluded
+            handler.respond(excluded(store,filters.get('q','')));return
         if endpoint=='import-template.xlsx':
             from ti_import import template
             handler.respond(template(store),mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');return
@@ -24,6 +28,10 @@ def route(handler,method,path):
             handler.respond(store.excel(filters),mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');return
         else:raise ValueError('Consulta de Inventario TI inexistente.')
     elif method=='POST':
+        if endpoint=='authorize-detection':
+            if handler.principal['role']!='administrador':raise PermissionError('Solo Administrador puede autorizar detecciones.')
+            from ti_delete import authorize
+            handler.respond(authorize(store,handler.body_json(),handler.principal['email']));return
         if endpoint=='delete':
             from ti_delete import delete
             if handler.principal['role']!='administrador':raise PermissionError('Solo Administrador puede eliminar activos.')

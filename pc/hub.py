@@ -537,7 +537,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'0.8.1','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'0.8.2','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
         if method=='GET' and path=='/api/admin/backup.zip':
             if not s.admin(self.token()):raise PermissionError('Se requiere sesión administradora.')
@@ -554,6 +554,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             content=public_page(s.ti,path[3:])
             self.respond(content if content else b'Ficha no disponible.',status=200 if content else 404,mime='text/html')
             return
+        if method=='GET' and path=='/ti_detection.js':
+            self.respond((Path(__file__).parent/'ti_detection.js').read_bytes(),mime='text/javascript');return
         if method=='GET' and path in ('/ti','/ti.js','/ti.css','/ti-public.js','/ti_extras.js','/ti_users.js'):
             name,mime={'/ti':('ti.html','text/html'),'/ti.js':('ti.js','text/javascript'),'/ti.css':('ti.css','text/css'),'/ti-public.js':('ti-public.js','text/javascript'),'/ti_extras.js':('ti_extras.js','text/javascript'),'/ti_users.js':('ti_users.js','text/javascript')}[path]
             self.respond((Path(__file__).parent/name).read_bytes(),mime=mime)

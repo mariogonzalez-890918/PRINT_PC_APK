@@ -74,3 +74,15 @@ El proyecto incluye una plantilla opcional de alojamiento Python; no se contrat�
 - Se conserva la auditoría original y se excluyen sus fuentes del copiado automático. Periféricos y PC eliminados no reaparecen tras nuevo reporte ni al reiniciar el servidor. Sistemas y Auditor reciben HTTP 403 en el endpoint de eliminación; solo Administrador accede.
 - Chrome headless: selección de una unidad filtrada, cancelar conservando selección, confirmar eliminando la fila y deshabilitando el botón al quedar vacío. Sin formulario de motivo. Se conserva el resto del recorrido de importación, perfiles, QR, etiquetas y asignación de impresoras.
 - Los paquetes modernos x86/x64 verificaron igualdad con fuentes y funcionamiento del runtime. Los protocolos nativos XP y Windows 7 pasaron con datos sintéticos. Kit ZIP y SHA256 regenerados para 0.8.1. No se eliminaron activos de usuarios ni se ejecutaron instaladores en equipos reales; la validación física por sistema operativo sigue pendiente.
+
+## Autorización de nueva detección · 0.8.2 · 7 de diciembre de 2026
+
+- Regresión completa: **129 pruebas Python aprobadas**. La autorización explícita vuelve a incorporar una fuente bloqueada con identidad/SKU nuevos cuando corresponde, conserva el resto de exclusiones y registra administrador/fecha. Si la PC también está bloqueada, exige autorizarla primero.
+- Migración probada desde la tabla de exclusiones de tres columnas usada en 0.8.1: conserva bloqueos y recupera nombres de periféricos desde el último reporte cuando existe. Listado y autorización rechazados para Auditor y Sistemas mediante API.
+- Chrome headless eliminó una detección, consultó y filtró bloqueados, canceló conservando el bloqueo y autorizó reincorporando la fila. Se conserva el resto de impresión, perfiles, importación, edición y QR. No se modificaron activos reales.
+
+## Envío de actualización desde consola · 0.8.2 · 7 de diciembre de 2026
+
+- Simulación HTTP completa: cliente con versión declarada 0.8.0 reporta capacidad, Administrador programa una versión estable con metadatos de publicación simulados, cliente recibe la orden por heartbeat, notifica espera por trabajo pendiente y confirma una versión nueva; la consola muestra completed.
+- Se conservan comprobaciones de origen fijo, SHA256/tamaño, arquitectura, antirretroceso, esperas de trabajos, permisos y exclusión de servidor/clientes sin capacidad. La UI añade confirmación de versión/cantidad antes de Enviar actualización.
+- Ambos paquetes modernos verificaron fuentes y runtime con `check_release.py`; kit y SHA256 regenerados. Protocolos nativos XP/Windows 7 con datos sintéticos, sin impresiones ni consultas WMI reales. No se ejecutaron instalaciones ni despliegues remotos en equipos de usuarios. El mecanismo requiere cliente moderno 0.8.0+, panel/agente abiertos y acceso HTTPS a GitHub; XP/7, APK y servidor mantienen actualización manual. La comprobación física por sistema operativo sigue pendiente.

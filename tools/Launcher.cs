@@ -29,7 +29,7 @@ class Launcher {
         try {
             string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"JADPrint","diagnostics");Directory.CreateDirectory(folder);
             path=Path.Combine(folder,"inicio-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Process.GetCurrentProcess().Id+".txt");
-            File.WriteAllText(path,"PRINTER-TAB 0.8.1 · Error de arranque\r\nWindows: "+Environment.OSVersion+"\r\nProceso de 64 bits: "+Environment.Is64BitProcess+"\r\nCLR: "+Environment.Version+"\r\n"+detail,Encoding.UTF8);
+            File.WriteAllText(path,"PRINTER-TAB 0.8.2 · Error de arranque\r\nWindows: "+Environment.OSVersion+"\r\nProceso de 64 bits: "+Environment.Is64BitProcess+"\r\nCLR: "+Environment.Version+"\r\n"+detail,Encoding.UTF8);
         } catch { path="No se pudo guardar el reporte."; }
         try { MessageBoxW(IntPtr.Zero,"No se pudo abrir PRINTER-TAB.\r\n\r\n"+error.GetType().Name+": "+error.Message+"\r\n\r\nReporte: "+path,"PRINTER-TAB · Error de arranque",0x10); } catch { }
     }
