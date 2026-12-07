@@ -25,7 +25,7 @@ class Broker:
     def __init__(self,home,config_path):
         self.home=Path(home);self.home.mkdir(parents=True,exist_ok=True)
         self.config_path=Path(config_path);self.lock=threading.RLock();self.stop=threading.Event()
-        self.cached=[];self.cache_time=-100
+        self.updating=False;self.cached=[];self.cache_time=-100
         try:
             cache=json.loads((self.home/'authorized.json').read_text(encoding='utf-8'))
             if cache['owner']==self.owner():self.cached=cache['printers']
@@ -69,6 +69,7 @@ class Broker:
         # Retransmission of the same Print-Job request returns its original receipt.
         request_key=hashlib.sha256((pid+'|'+str(first('job-uuid',request_id))+'|'+fingerprint+json.dumps([options,mime,str(first('job-name','Documento Windows'))],sort_keys=True)).encode()+document).hexdigest() if document else ''
         with self.lock,self.db() as db:
+            if self.updating:raise RuntimeError('PRINTER-TAB está actualizándose; Windows puede reintentar el trabajo.')
             if document:
                 old=db.execute('SELECT * FROM jobs WHERE fingerprint=? AND created>?',(request_key,now-120)).fetchone()
                 if old:return dict(old)

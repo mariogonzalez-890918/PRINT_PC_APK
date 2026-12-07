@@ -13,6 +13,7 @@ import sqlite3
 import unicodedata
 import uuid
 from ti_catalog import CATEGORIES, KINDS, STATES, CONNECTIONS, BRANCHES
+from ti_technical import FIELDS,NUMERIC,capacity,split_legacy
 
 def text(value, name, limit=200, required=False):
     if not isinstance(value,str):raise ValueError(f'{name}: se requiere texto.')
@@ -87,6 +88,8 @@ class Inventory:
                     sub,name=item.split(':',1)
                     db.execute('INSERT OR IGNORE INTO ti_types(category_id,code,name,name_key) VALUES(?,?,?,?)',(category,sub,name,norm(name)))
             for branch in BRANCHES:self.named(db,'branches',branch)
+        from ti_technical import migrate
+        migrate(self)
         from ti_audits import sync
         sync(self)
         from ti_qr import initialize
@@ -119,7 +122,7 @@ class Inventory:
     def catalogs(self):
         with self.service.db() as db:
             result={k:[dict(r) for r in db.execute('SELECT * FROM ti_'+k+' ORDER BY name COLLATE NOCASE')] for k in ('categories','types','brands','models','suppliers','branches')}
-        return dict(result,kinds=KINDS,states=STATES,connections=CONNECTIONS)
+        return dict(result,kinds=KINDS,states=STATES,connections=CONNECTIONS,technical_fields=[{'key':key,'label':label,'numeric':numeric} for key,label,numeric in FIELDS])
 
     def add_catalog(self,b):
         kind=b.get('catalog');name=text(b.get('name',''),'Nombre',120,True)
@@ -163,6 +166,11 @@ class Inventory:
         result['warranty_until']=day(b.get('warranty_until',''),'Garantía')
         if result['purchase_date'] and result['warranty_until'] and result['warranty_until']<result['purchase_date']:raise ValueError('La garantía no puede terminar antes de la compra.')
         result['cost_cents']=money(b.get('cost','0'))
+        parsed,notes=split_legacy(result['specifications'])
+        if parsed:result['specifications']=notes
+        for key,_,numeric in FIELDS:
+            value=b[key] if key in b and b[key] not in ('',None) else parsed.get(key,b.get(key,None if numeric else ''))
+            result[key]=capacity(value) if numeric else text(value,key,1000)
         return result
 
     def unit(self,b):
@@ -206,7 +214,7 @@ class Inventory:
     def edit(self,b,actor):
         with self.db() as db:
             old=self.row(db,b.get('id'));self.version(old,b)
-            values=self.fields(db,b)
+            values=self.fields(db,{**{key:old[key] for key,_,_ in FIELDS},**b})
             if old['state']=='Baja':raise ValueError('Un artículo dado de baja conserva su historial y no admite cambios.')
             if values['state']=='Baja':raise ValueError('Usa Dar de baja para registrar el motivo.')
             if (values['type_id'],values['category_id'])!=(old['type_id'],old['category_id']):
@@ -217,7 +225,7 @@ class Inventory:
                 db.execute('INSERT INTO ti_sku_aliases VALUES(?,?)',(values['sku'],old['id']))
             values.update(self.unit(b))
             if not values['patrimonial_id']:raise ValueError('El ID patrimonial no puede quedar vacío al editar.')
-            reason=text(b.get('reason',''),'Motivo del cambio',1000,True)
+            reason=text(b.get('reason',''),'Motivo del cambio',1000) or 'Edición de datos del equipo'
             values.update(updated_at=now(),version=old['version']+1)
             db.execute('UPDATE ti_assets SET '+','.join(k+'=?' for k in values)+' WHERE id=?',(*values.values(),old['id']))
             self.event(db,old['id'],'Edición',reason,actor,old,self.row(db,old['id']))
@@ -308,7 +316,7 @@ class Inventory:
 
     def excel(self,filters):
         from openpyxl import Workbook
-        from openpyxl.styles import Font,PatternFill
+        from openpyxl.styles import Font,PatternFill,Alignment
         where,args=self.where(filters)
         with self.service.db() as db:
             rows=[dict(r) for r in db.execute(SELECT+where+' ORDER BY a.sku LIMIT 50001',args)]
@@ -321,17 +329,24 @@ class Inventory:
             sheet.append([re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]','',v)[:32767] if isinstance(v,str) else v for v in values])
             for cell in sheet[sheet.max_row]:
                 if isinstance(cell.value,str):cell.data_type='s'
-        columns=[('sku','SKU'),('patrimonial_id','ID patrimonial'),('category','Categoría'),('equipment_type','Tipo de equipo'),('kind','Clasificación'),('brand','Marca'),('model','Modelo'),('serial_number','Número de serie'),('description','Descripción'),('specifications','Especificaciones'),('connection','Conexión'),('purchase_date','Compra'),('supplier','Proveedor'),('cost','Costo MXN'),('warranty_until','Garantía hasta'),('warranty_notes','Condiciones garantía'),('branch','Sucursal'),('area','Área'),('location','Ubicación'),('responsible','Responsable'),('state','Estado'),('next_review','Próxima revisión'),('retired_at','Baja UTC')]
+        columns=[('sku','SKU'),('patrimonial_id','ID patrimonial'),('category','Categoría'),('equipment_type','Tipo de equipo'),('kind','Clasificación'),('brand','Marca'),('model','Modelo'),('serial_number','Número de serie'),('description','Nombre del equipo'),('specifications','Notas técnicas'),('cpu', 'CPU'),('ram_type', 'Tipo RAM'),('disk_type', 'Tipo disco'),('disk_connection', 'Conexión disco'),('os_name', 'Sistema'),('os_version', 'Versión SO'),('antivirus', 'Antivirus'),('office_type', 'Office'),('office_version', 'Versión Office'),('ram_gb', 'RAM GB'),('storage_gb', 'Almacenamiento GB'),('connection','Conexión'),('purchase_date','Compra'),('branch','Sucursal'),('area','Área'),('location','Ubicación'),('responsible','Responsable'),('state','Estado'),('next_review','Próxima revisión'),('retired_at','Baja UTC')]
         append(ws,[label for _,label in columns])
         for row in rows:row['cost']=row['cost_cents']/100;append(ws,[row.get(key,'') for key,_ in columns])
-        maintenance=wb.create_sheet('Mantenimientos');append(maintenance,['SKU','ID patrimonial','Tipo','Fecha','Servicio','Proveedor / técnico','Costo MXN','Próxima revisión','Registrado por'])
-        for r in services:append(maintenance,[r['sku'],r['patrimonial_id'],r['kind'],r['service_date'],r['description'],r['provider'],r['cost_cents']/100,r['next_review'],r['actor']])
+        maintenance=wb.create_sheet('Mantenimientos');append(maintenance,['SKU','ID patrimonial','Tipo','Fecha','Servicio','Próxima revisión','Registrado por'])
+        for r in services:append(maintenance,[r['sku'],r['patrimonial_id'],r['kind'],r['service_date'],r['description'],r['next_review'],r['actor']])
         history=wb.create_sheet('Movimientos');append(history,['SKU','Acción','Motivo','Administrador','Fecha UTC','Antes','Después'])
-        for r in events:append(history,[r['sku'],r['action'],r['reason'],r['actor'],r['created_at'],r['before_json'],r['after_json']])
-        summary=wb.create_sheet('Reportes');append(summary,['Agrupación','Nombre','Unidades','Costo de compra MXN'])
+        def exported_snapshot(raw):
+            value=json.loads(raw)
+            hidden={'supplier','supplier_id','provider','cost','cost_cents','warranty_until','warranty_notes'}
+            return json.dumps({k:v for k,v in value.items() if k not in hidden},ensure_ascii=False)
+        for r in events:append(history,[r['sku'],r['action'],r['reason'],r['actor'],r['created_at'],exported_snapshot(r['before_json']),exported_snapshot(r['after_json'])])
+        summary=wb.create_sheet('Reportes');append(summary,['Agrupación','Nombre','Unidades'])
         for group,values in self.reports(filters)['groups'].items():
-            for item in values:append(summary,[group,item['name'],item['units'],item['cost_cents']/100])
+            for item in values:append(summary,[group,item['name'],item['units']])
+        alignment=Alignment(vertical='top',wrap_text=True)
         for sheet in wb:
+            for row in sheet:
+                for cell in row:cell.alignment=alignment
             sheet.freeze_panes='A2';sheet.auto_filter.ref=sheet.dimensions
             for cell in sheet[1]:cell.font=Font(bold=True,color='FFFFFF');cell.fill=PatternFill('solid',fgColor='123458')
             for col in sheet.columns:sheet.column_dimensions[col[0].column_letter].width=min(48,max(16,len(str(col[0].value or ''))+3))

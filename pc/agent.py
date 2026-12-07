@@ -19,7 +19,7 @@ def api(config, path, body=None, binary=False, timeout=35):
     data = json.dumps(body).encode() if body is not None else None
     try:
         from transport import request,learn
-        retry_safe=body is None or path in ('pc/heartbeat','client/heartbeat','pc/finish','pc/inventory','client/inventory')
+        retry_safe=body is None or path in ('pc/heartbeat','pc/update-status','client/heartbeat','pc/finish','pc/inventory','client/inventory')
         result=request(config,path,data,{'Authorization':'Bearer '+config.get('token',''), 'Content-Type':'application/json'},timeout,retry_safe)
         if binary:return result
         result=json.loads(result);learn(config,result);return result
@@ -124,9 +124,23 @@ def run(home, interactive=True):
     audit_future=None
     audit_request=None
     audit_schema=home/'inventory-schema.json'
-    try:auto_audit_needed=json.loads(audit_schema.read_text(encoding='utf-8')).get('schema',0)<2
+    try:auto_audit_needed=json.loads(audit_schema.read_text(encoding='utf-8')).get('schema',0)<3
     except (OSError,ValueError):auto_audit_needed=True
     next_auto_audit=0
+    from managed_updates import heartbeat as update_heartbeat,stage,safe_to_apply
+    from version import VERSION
+    update_pool=ThreadPoolExecutor(max_workers=1);update_future=None;update_record=None;failed_update=''
+    ready_path=home/'update-ready.json'
+    if ready_path.exists():
+        try:
+            previous=json.loads(ready_path.read_text('utf-8'))
+            from managed_updates import version
+            if version(VERSION)>=version(previous['version']):ready_path.unlink()
+            else:
+                result_path=Path(previous['installer']).parent/'apply-result.json'
+                if result_path.exists():
+                    api(config,'pc/update-status',{'id':previous['id'],'status':'error','message':'La instalación terminó sin confirmar la versión esperada. Revisar apply.log en la PC.'});failed_update=previous['id'];ready_path.unlink()
+        except Exception as error:print('Estado de actualización:',str(error)[:250],flush=True)
     printer_monitor=PrinterMonitor(printers)
     windows_server=None
     try:
@@ -142,11 +156,15 @@ def run(home, interactive=True):
                 marker.unlink()
             if time.time()-last_heartbeat > 15:
                 names,warning=printer_monitor.poll()
-                heartbeat={'printer_warning':warning}
+                heartbeat={'printer_warning':warning,**update_heartbeat(home)}
                 if names is not None:heartbeat['printers']=names
                 response=api(config,'pc/heartbeat',heartbeat)
                 if warning:print('Aviso de impresoras locales:',warning,flush=True)
                 atomic_json(path,config)
+                update=response.get('update')
+                if update and update['id']!=failed_update and update_future is None and update_record is None and not update_heartbeat(home)['server_host']:
+                    api(config,'pc/update-status',{'id':update['id'],'status':'downloading','message':'Descargando versión oficial por HTTPS y verificando SHA256.'})
+                    update_future=update_pool.submit(stage,home,dict(config),dict(update));update_id=update['id']
                 requested=response.get('inventory_request')
                 if audit_future is None and (requested or (auto_audit_needed and time.time()>=next_auto_audit)):
                     from inventory import collect_windows
@@ -158,10 +176,26 @@ def run(home, interactive=True):
                 try:snapshot=audit_future.result()
                 except Exception as e:snapshot={'platform':'Windows','summary':{},'components':[],'errors':[str(e)[:500]]}
                 api(config,'pc/inventory',{'request':audit_request,'inventory':snapshot})
-                if snapshot.get('schema_version',0)>=2 and snapshot.get('summary',{}).get('os'):
-                    atomic_json(audit_schema,{'schema':2});auto_audit_needed=False
+                if snapshot.get('schema_version',0)>=3 and snapshot.get('summary',{}).get('os'):
+                    atomic_json(audit_schema,{'schema':3});auto_audit_needed=False
                 print('Auditoría de componentes enviada al administrador.',flush=True)
                 audit_future=None;audit_request=None
+            if update_future is not None and update_future.done():
+                try:update_record=update_future.result()
+                except Exception as error:
+                    failed_update=update_id;api(config,'pc/update-status',{'id':update_id,'status':'error','message':str(error)[:350]})
+                update_future=None
+            if update_record is not None:
+                allowed,message=safe_to_apply(home)
+                if allowed and windows_server is not None:
+                    with windows_broker.lock:
+                        allowed,message=safe_to_apply(home)
+                        if allowed:windows_broker.updating=True
+                if allowed:
+                    update_record['ready']=True;atomic_json(ready_path,update_record)
+                    api(config,'pc/update-status',{'id':update_record['id'],'status':'ready','message':'Esperando que el panel cierre de forma segura para instalar.'})
+                else:api(config,'pc/update-status',{'id':update_record['id'],'status':'deferred','message':message})
+                time.sleep(5);continue
             job = api(config,'pc/claim',{})['job']
             if job:
                 report = {'id':job['id'],'status':'unknown',
@@ -182,6 +216,7 @@ def run(home, interactive=True):
         except Exception as e:
             print('Conexión pendiente:',str(e)[:250],flush=True)
             time.sleep(10)
+    update_pool.shutdown(wait=False,cancel_futures=True)
     audit_pool.shutdown(wait=False,cancel_futures=True)
     printer_monitor.close()
     if windows_server is not None:windows_broker.stop.set();windows_server.shutdown();windows_server.server_close()

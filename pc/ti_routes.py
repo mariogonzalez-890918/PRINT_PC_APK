@@ -8,7 +8,10 @@ def route(handler,method,path):
     filters={key:values[0] for key,values in query.items()}
     endpoint=path.removeprefix('/api/admin/ti/')
     if method=='GET':
-        if endpoint=='qr-settings':
+        if endpoint=='import-template.xlsx':
+            from ti_import import template
+            handler.respond(template(store),mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');return
+        elif endpoint=='qr-settings':
             from ti_qr import settings
             result=settings(store,handler.server.server_port)
         elif endpoint=='audits':result=store.audits()
@@ -21,6 +24,11 @@ def route(handler,method,path):
             handler.respond(store.excel(filters),mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');return
         else:raise ValueError('Consulta de Inventario TI inexistente.')
     elif method=='POST':
+        if endpoint in ('import-preview','import-commit'):
+            from ti_import import process
+            content=handler.read_body(5*1024*1024)
+            result=process(store,content,handler.principal['email'],endpoint=='import-commit',handler.headers.get('X-Import-SHA256',''))
+            handler.respond(result);return
         if endpoint=='sync-audits':
             handler.body_json()
             from ti_audits import sync
@@ -32,6 +40,6 @@ def route(handler,method,path):
         operations={'catalog':store.add_catalog,'create':store.create,'edit':store.edit,'move':store.move,'maintenance':store.maintain}
         if endpoint not in operations:raise ValueError('Operación de Inventario TI inexistente.')
         body=handler.body_json()
-        result=operations[endpoint](body) if endpoint=='catalog' else operations[endpoint](body,handler.service.owner_email())
+        result=operations[endpoint](body) if endpoint=='catalog' else operations[endpoint](body,handler.principal['email'])
     else:raise ValueError('Método no admitido.')
     handler.respond(result)

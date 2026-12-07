@@ -8,11 +8,14 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 
 def main():
     parser = argparse.ArgumentParser(description='PRINTER-TAB · Consola y agente de impresión')
-    parser.add_argument('mode',nargs='?',choices=['hub','agent','status','configure-hub','configure-agent','admin-login','admin-state','admin-grants','admin-code','publish-printers','client-state','client-send','publish-client','reset-local','export-backup','restore-backup','clear-origin','windows-queues'])
+    parser.add_argument('mode',nargs='?',choices=['hub','agent','status','configure-hub','configure-agent','admin-login','admin-state','admin-grants','admin-code','publish-printers','client-state','client-send','publish-client','reset-local','export-backup','restore-backup','clear-origin','windows-queues','update-ready'])
     parser.add_argument('--headless',action='store_true')
     args = parser.parse_args()
     mode = args.mode
     home = Path(os.environ.get('LOCALAPPDATA','.')) / 'JADPrint'
+    if mode=='update-ready':
+        from managed_updates import ready
+        print(json.dumps(ready(home/'agent')));return
     if mode=='windows-queues':
         from windows_queues import prepare
         data=json.loads(sys.stdin.readline());print(json.dumps(prepare(home/'agent',data['action'])));return

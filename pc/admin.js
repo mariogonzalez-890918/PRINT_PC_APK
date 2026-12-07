@@ -1,4 +1,5 @@
 'use strict';
+let currentRole='administrador';
 let token = sessionStorage.getItem('jadPrintAdmin') || '';
 const $ = id => document.getElementById(id);
 const message = text => { $('message').textContent = text; };
@@ -34,12 +35,28 @@ function organizeSections(){
  wrapSection('connections','Conexión del servidor · LAN y VPN',[$('serviceUrl').closest('section')]);
  wrapSection('preparation','Cómo compartir y usar impresoras',[$('printerStatus').closest('section')]);
  wrapSection('computers','Computadoras',[$('pcs').previousElementSibling,$('pcs')]);
- const heading=$('permissions'),description=heading.nextElementSibling;wrapSection('permissions','Asignar impresoras a PCs y móviles',[heading,description,$('tablets')],true);
+ const heading=$('permissions'),description=heading.nextElementSibling;wrapSection('permissions','Asignación avanzada por equipo',[heading,description,$('tablets')]);
+ const quick=el('section');quick.id='quickAssignment';quick.append(el('h2','Compartir impresoras · 3 pasos'),el('p','1. Elige la PC que tiene la impresora. 2. Marca las impresoras. 3. Marca quién podrá imprimir.','muted'));
+ const grid=el('div',undefined,'grid'),sourceLabel=el('label','1 · PC con las impresoras'),source=el('select');source.id='quickSource';source.style.width='100%';sourceLabel.append(source);
+ const printBox=el('div'),receiveBox=el('div');printBox.append(el('h3','2 · Impresoras'));receiveBox.append(el('h3','3 · Equipos autorizados'));const prints=el('div'),receivers=el('div');prints.id='quickPrinters';receivers.id='quickReceivers';printBox.append(prints);receiveBox.append(receivers);grid.append(sourceLabel,printBox,receiveBox);
+ const filter=el('input');filter.type='search';filter.id='quickSearch';filter.placeholder='Buscar equipo o sucursal';filter.setAttribute('aria-label','Buscar equipos para autorizar');receivers.before(filter);filter.oninput=()=>{for(const label of receivers.children)label.hidden=!label.textContent.toLocaleLowerCase('es').includes(filter.value.toLocaleLowerCase('es'));};for(const box of [prints,receivers]){box.style.maxHeight='320px';box.style.overflowY='auto';}
+ const save=el('button','Compartir y autorizar');save.id='quickSave';quick.append(grid,el('p','Se habilitarán las impresoras marcadas y se agregarán permisos a los equipos elegidos. Las demás asignaciones se conservan. La PC de origen debe mantener su agente activo para imprimir.','hint'),save);accountSection.after(quick);
+ save.onclick=safely(async()=>{const printerIds=[...prints.querySelectorAll('input:checked')].map(c=>c.value),deviceIds=[...receivers.querySelectorAll('input:checked')].map(c=>c.value);if(!printerIds.length||!deviceIds.length)throw Error('Marca al menos una impresora y un equipo receptor.');const result=await api('admin/quick-assignment',{source:source.value,printers:printerIds,receivers:deviceIds});await refresh();message('Listo: '+result.receivers+' equipo(s) autorizado(s) para '+result.printers+' impresora(s). En Windows usa el agente y sus colas instaladas; en Android activa el servicio PRINTER-TAB.');});
  wrapSection('jobsSection','Últimos trabajos',[$('jobs').closest('section')]);
  wrapSection('inventory','Inventario de TI, auditorías y respaldo',[$('inventory')]);
  const branding=$('branding');branding.classList.add('fold');const body=el('div',undefined,'fold-body');for(const node of Array.from(branding.children))if(node.tagName!=='SUMMARY')body.append(node);branding.append(body);rememberFold(branding,'branding');
  for(const link of document.querySelectorAll('a[href^="#"]'))link.addEventListener('click',()=>setTimeout(revealAnchor,0));
  window.addEventListener('hashchange',revealAnchor);
+}
+function renderQuickAssignment(data){
+ const source=$('quickSource'),previous=source.value;source.replaceChildren();const pcs=data.devices.filter(d=>d.role==='pc'&&d.enabled);for(const pc of pcs){const option=el('option',pc.name+(pc.branch?' · '+pc.branch:''));option.value=pc.id;source.append(option);}if(pcs.some(pc=>pc.id===previous))source.value=previous;
+ function choices(){
+  $('quickSearch').value='';$('quickPrinters').replaceChildren();$('quickReceivers').replaceChildren();const printers=data.printers.filter(p=>p.pc===source.value);for(const printer of printers){const label=el('label',undefined,'check'),cb=el('input');cb.type='checkbox';cb.value=printer.id;label.append(cb,document.createTextNode(printer.name+(printer.shared===0?' · se habilitará':'')));$('quickPrinters').append(label);}
+  if(!printers.length)$('quickPrinters').append(el('p','Esta PC aún no publica impresoras. Inicia su agente y pulsa Actualizar.','muted'));
+  for(const device of data.devices.filter(d=>d.enabled)){const label=el('label',undefined,'check'),cb=el('input');cb.type='checkbox';cb.value=device.id;label.append(cb,document.createTextNode((device.role==='pc'?'PC · ':'Tablet / celular · ')+device.name+(device.branch?' · '+device.branch:'')));$('quickReceivers').append(label);}
+  $('quickSave').disabled=!printers.length;
+ }
+ source.onchange=choices;choices();
 }
 const BRANCHES=['EJIDOS','SAN PABLO','EJE8','CUAUTITLAN'];
 function branchInput(labelText){
@@ -64,14 +81,16 @@ function setupBranches(){
   await api('admin/device/branch',{devices:ids,branch:field.input.value});await refresh();message('Sucursal actualizada en '+ids.length+' equipo(s).');
  });toolbar.append(field.label,save);$('tablets').before(toolbar,el('p','Selecciona equipos dentro de sus tarjetas para asignarlos juntos. Elige Sin sucursal para quitarla. La asignación en grupo conserva el área de cada equipo.','muted'));
 }
-function toggleDevice(d){const b=el('button',d.enabled?'Desactivar':'Reactivar','secondary');b.onclick=safely(async()=>{await api('admin/device',{id:d.id,enabled:!d.enabled});await refresh();});return b;}
-function deleteDevice(d){const b=el('button','Eliminar equipo','secondary');b.style.color='#a21d26';b.onclick=safely(async()=>{
+function toggleDevice(d){if(currentRole!=='administrador'&&d.enabled)return el('span','Activo · solo el Administrador puede desactivar','muted');const b=el('button',d.enabled?'Desactivar':'Reactivar','secondary');b.onclick=safely(async()=>{await api('admin/device',{id:d.id,enabled:!d.enabled});await refresh();});return b;}
+function deleteDevice(d){if(currentRole!=='administrador')return el('span');const b=el('button','Eliminar equipo','secondary');b.style.color='#a21d26';b.onclick=safely(async()=>{
  if(!confirm('¿Eliminar definitivamente '+d.name+'?\n\nSe retirarán su vinculación, inventario, impresoras publicadas y permisos. Los trabajos en espera se cancelarán; el historial de impresión y la copia patrimonial con sus etiquetas se conservarán. Para volver a usarlo necesitarás registrarlo con un código nuevo.'))return;
  b.disabled=true;
  try{const result=await api('admin/device/delete',{id:d.id,confirmation:d.id});await refresh();message('Equipo eliminado: '+d.name+'.'+(result.cancelled?' Trabajos en espera cancelados: '+result.cancelled+'.':'')+(result.cleanup_errors?.length?' Algunos archivos de trabajos cancelados no se pudieron limpiar; revisa el almacenamiento del servidor.':''));}finally{if(b.isConnected)b.disabled=false;}
  });return b;}
 async function refresh(){
+ const me=await api('admin/me');currentRole=me.role;if(me.role==='auditor'){location.replace('/ti');return;}$('profileBadge').textContent=me.role_label+' · '+me.email;$('branding').hidden=me.role!=='administrador';$('saveServiceUrl').hidden=me.role!=='administrador';$('serviceUrl').readOnly=me.role!=='administrador';
  const data=await api('admin/state');$('login').hidden=true;$('dashboard').hidden=false;$('account').textContent=data.email;
+ renderQuickAssignment(data);
  $('serviceUrl').value=data.service_url||'';
  $('printerStatus').textContent=data.printers.length?data.printers.length+' impresora(s) registradas. Controla cuáles se comparten y a qué equipos.':'Une las PCs con correo y código de registro; después pulsa Compartir impresoras en cada EXE.';
  const devices=new Map(data.devices.map(d=>[d.id,d]));

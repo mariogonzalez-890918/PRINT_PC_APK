@@ -19,6 +19,11 @@ $ram=@(Read-Hardware 'Win32_PhysicalMemory' @('Manufacturer','Capacity','Speed',
 $disks=@(Read-Hardware 'Win32_DiskDrive' @('Index','Model','Size','InterfaceType','SerialNumber','MediaType'))
 $boards=@(Read-Hardware 'Win32_BaseBoard' @('Manufacturer','Product','SerialNumber'))
 $graphics=@(Read-Hardware 'Win32_VideoController' @('Name','AdapterRAM','DriverVersion'))
+$monitors=@();try{$monitors=@(Get-CimInstance -Namespace 'root/wmi' -ClassName WmiMonitorID -ErrorAction Stop | Select-Object InstanceName,ManufacturerName,UserFriendlyName,SerialNumberID,Active)}catch{$errorsFound.Add('WmiMonitorID: '+$_.Exception.Message)}
+$mice=@(Read-Hardware 'Win32_PointingDevice' @('Name','Manufacturer','PNPDeviceID','HardwareType'))
+$keyboards=@(Read-Hardware 'Win32_Keyboard' @('Name','Description','PNPDeviceID'))
+$attachedPrinters=@(Read-Hardware 'Win32_Printer' @('Name','DriverName','PortName','PNPDeviceID','Local','Network'))
+$imaging=@();try{$imaging=@(Get-CimInstance Win32_PnPEntity -ErrorAction Stop | Where-Object {$_.PNPClass -in @('Image','Camera')} | Select-Object Name,Manufacturer,PNPDeviceID,Service,PNPClass)}catch{$errorsFound.Add('Imaging PnP: '+$_.Exception.Message)}
 $physical=@()
 try { $physical=@(Get-CimInstance -Namespace 'root/Microsoft/Windows/Storage' -ClassName MSFT_PhysicalDisk -ErrorAction Stop | Select-Object DeviceId,FriendlyName,SerialNumber,Size,MediaType,BusType,SpindleSpeed,PhysicalLocation) }
 catch { $errorsFound.Add('MSFT_PhysicalDisk: '+$_.Exception.Message) }
@@ -71,7 +76,7 @@ foreach($uninstallPath in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uni
   } catch { $registryReadErrors++;$errorsFound.Add('Registro Office: '+$_.Exception.Message) }
 }
 if($registryReadErrors -gt 0){$officeQuery='partial'}
-@{computer=$computer;os=$os;bios=$bios;product=$product;enclosure=$enclosure;cpu=$cpu;ram=$ram;disks=$disks;physical=$physical;boards=$boards;graphics=$graphics;antivirus=$antivirus;av_query=$avQuery;defender=$defender;defender_query=$defenderQuery;office=@($office.ToArray());office_query=$officeQuery;errors=@($errorsFound.ToArray())} | ConvertTo-Json -Depth 10 -Compress
+@{monitors=$monitors;mice=$mice;keyboards=$keyboards;attached_printers=$attachedPrinters;imaging=$imaging;computer=$computer;os=$os;bios=$bios;product=$product;enclosure=$enclosure;cpu=$cpu;ram=$ram;disks=$disks;physical=$physical;boards=$boards;graphics=$graphics;antivirus=$antivirus;av_query=$avQuery;defender=$defender;defender_query=$defenderQuery;office=@($office.ToArray());office_query=$officeQuery;errors=@($errorsFound.ToArray())} | ConvertTo-Json -Depth 10 -Compress
 '''
 
 UNAVAILABLE='No disponible'
@@ -214,4 +219,7 @@ def normalize_windows(raw):
     if summary['disk_formats']==UNAVAILABLE:reasons['disk_formats']='Windows no confirma el formato físico M.2. NVMe identifica la conexión, no el formato.'
     if not office:reasons['office_type']=reasons['office_version']=office_status
     if not av:reasons['antivirus']=reasons['antivirus_status']=av_status
-    return {'platform':'Windows','schema_version':2,'collector_version':'0.4.1','field_status':reasons,'summary':summary,'components':components,'errors':raw.get('errors',[]),'collected_at':datetime.now(timezone.utc).isoformat()}
+    from peripherals import normalize_peripherals
+    peripherals=normalize_peripherals(raw)
+    components += [{'category':'Periférico: '+p['kind'],'data':p} for p in peripherals]
+    return {'platform':'Windows','schema_version':3,'peripherals':peripherals,'collector_version':'0.8.0','field_status':reasons,'summary':summary,'components':components,'errors':raw.get('errors',[]),'collected_at':datetime.now(timezone.utc).isoformat()}

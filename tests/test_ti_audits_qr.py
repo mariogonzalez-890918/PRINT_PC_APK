@@ -21,7 +21,7 @@ class AuditCopyTest(unittest.TestCase):
     def test_new_audit_copies_editable_asset_and_preserves_manual_fields(self):
         self.service.save_inventory(self.pc['id'],self.report)
         assets=self.store.listing({});self.assertEqual(assets['total'],1);a=assets['items'][0]
-        self.assertEqual(a['serial_number'],'AUD-001');self.assertEqual(a['responsible'],'Ana de auditoría');self.assertEqual(a['branch'],'EJIDOS');self.assertIn('DDR4',a['specifications'])
+        self.assertEqual(a['serial_number'],'AUD-001');self.assertEqual(a['responsible'],'Ana de auditoría');self.assertEqual(a['branch'],'EJIDOS');self.assertEqual(a['ram_type'],'DDR4')
         body=dict(self.base,id=a['id'],version=a['version'],category_id=a['category_id'],type_id=a['type_id'],brand_id=a['brand_id'],model_id=a['model_id'],patrimonial_id=a['patrimonial_id'],serial_number=a['serial_number'],reason='Corrección manual',responsible='Responsable corregido',specifications='RAM corregida manualmente')
         self.store.edit(body,self.actor)
         newer=json.loads(json.dumps(self.report));newer['summary']['cpu']='CPU nueva';newer['summary']['model']='Modelo actualizado'

@@ -110,7 +110,7 @@ class TIInventoryTest(unittest.TestCase):
         self.assertEqual(self.store.listing(f)['total'],1);self.assertEqual(self.store.reports(f)['cost_cents'],1025)
         self.assertEqual(self.store.listing({'q':'XYZ'})['total'],1);self.assertEqual(self.store.listing({'q':"%' OR 1=1 --"})['total'],0)
         wb=load_workbook(io.BytesIO(self.store.excel(f)));self.assertEqual(wb.sheetnames,['Inventario TI','Mantenimientos','Movimientos','Reportes'])
-        ws=wb['Inventario TI'];self.assertEqual(ws.max_row,2);headers=[c.value for c in ws[1]];cell=ws.cell(2,headers.index('Descripción')+1);self.assertEqual(cell.data_type,'s');self.assertTrue(cell.value.startswith('='))
+        ws=wb['Inventario TI'];self.assertEqual(ws.max_row,2);headers=[c.value for c in ws[1]];cell=ws.cell(2,headers.index('Nombre del equipo')+1);self.assertEqual(cell.data_type,'s');self.assertTrue(cell.value.startswith('='))
         self.assertEqual(wb['Movimientos'].max_row,2)
 
     def test_selection_includes_all_filtered_pages_and_empty_matches(self):

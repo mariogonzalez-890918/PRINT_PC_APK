@@ -294,3 +294,42 @@ Las etiquetas se preparan en bloques de 50 peticiones, conservando una sola impr
 La **etiqueta impresa** sigue mostrando descripción y sucursal. La **ficha web al escanear**, sin sesión ni acceso a la consola, muestra también **Usuario responsable**, además de descripción, tipo, SKU, sucursal, estado y actualización. Si no hay nombre asignado muestra Sin asignar. El ID patrimonial sigue oculto en la ficha pública. Esta revisión sustituye únicamente la exclusión del responsable de la versión 0.7.2.
 
 Solo se actualiza el servidor a 0.7.3, instalando encima sin restablecer datos. Los QR existentes conservan su enlace. La APK y los clientes XP/Windows 7 no requieren cambio por esta función.
+
+## Actualización 0.8.0 — alta rápida de marca/modelo y bordes de corte
+
+En Alta de equipos, usa **+ Agregar marca** junto al desplegable de marca o **+ Agregar modelo** junto al modelo. Se abre un formulario breve sin salir del alta ni perder descripción, especificaciones, unidades, costo u otros campos capturados. Guardar y seleccionar agrega el registro al catálogo y lo elige en el formulario. Un modelo requiere seleccionar antes una marca; su formulario muestra la marca de destino y permite capturar especificaciones. Si las especificaciones del activo estaban vacías se proponen las del modelo; el texto ya capturado se conserva.
+
+Un nombre ya existente se selecciona sin crear otra entrada. La validación del servidor sigue evitando duplicados y modelos asociados a otra marca. Cancelar cierra el formulario breve sin modificar la captura; los errores se muestran dentro de esa ventana.
+
+Todas las etiquetas llevan un **borde negro de 0.2 mm** como guía de corte, tanto en A4 como en rollo. El borde está incluido en las dimensiones elegidas; el espacio interior conserva el QR y su margen blanco. Los tamaños 25×15, 30×20 y 50×25 mm permanecen iguales. La etiqueta conserva descripción/sucursal y la ficha QR conserva responsable y demás datos, sin inicio de sesión.
+
+Estas mejoras de formulario y etiquetas solo requieren actualizar el servidor. Para el nuevo colector de periféricos y homologación también se actualizan los clientes, como se indica a continuación.
+
+## Inventario y asignación simplificada · 0.8.0
+
+La consola abre **Compartir impresoras · 3 pasos**: elige la PC origen, marca sus impresoras y marca PCs/tablets/celulares receptores; pulsa **Compartir y autorizar**. Puedes buscar receptores por nombre o sucursal. Una sola operación habilita las impresoras elegidas y agrega sus permisos, conservando los anteriores. La sección **Asignación avanzada por equipo** conserva todas las opciones individuales. El agente de origen debe estar activo; las PCs modernas necesitan sus colas PRINTER-TAB instaladas y Android su servicio de impresión activado. Los clientes XP/7 conservan envío de PDF desde su cliente, sin colas universales en Word/Chrome.
+
+En **Inventario de TI → Usuarios y perfiles**, el administrador principal crea usuarios Auditor (consulta y Excel) y Sistemas (gestión de inventario e impresión sin eliminar, desactivar ni dar de baja). Las restricciones se aplican también en la API. Usuarios, contraseñas, configuración y respaldo completo quedan reservados al administrador. Cambiar perfil/contraseña o desactivar un usuario revoca sus sesiones.
+
+El campo **Nombre del equipo** sustituye visualmente a Descripción y aparece primero en el listado; también admite búsqueda. Se agrega **En stock por asignarse**. Las ediciones normales guardan historial automáticamente sin pedir motivo; bajas y movimientos siguen exigiéndolo. CPU, tipo RAM, tipo/conexión del disco, sistema/versión, antivirus, Office/versión, RAM GB y almacenamiento GB tienen campos y columnas independientes. La migración extrae datos de las especificaciones anteriores conservando las notas y las correcciones manuales. Excel excluye proveedor, costo y garantías, incluidos los datos financieros en snapshots del historial; esos valores internos no se borran.
+
+En **Importar inventario → Descargar plantilla Excel**, captura una unidad por fila en la hoja Importar, valida y confirma. Hay catálogos desplegables e instrucciones. Se aceptan hasta 2,000 unidades por archivo de 5 MB; serie e ID como texto, SKU generado por el servidor. La validación no guarda datos y muestra los catálogos nuevos propuestos; confirmar revalida el mismo archivo y guarda todo el lote o nada. No sobrescribe unidades existentes ni acepta series/IDs duplicados, fórmulas, macros o enlaces externos.
+
+El colector 0.8.0 agrega monitores, mouse, teclados e impresoras, y en Windows moderno dispositivos de imagen. Copia automáticamente las observaciones al inventario como unidades editables; conserva correcciones manuales y no da de baja equipos desconectados. En monitores modernos intenta leer EDID/serie. En XP/7 usa WMI disponible; muchas series, fabricantes o conexiones no son informados por el controlador. Un identificador PnP, nombre de cola o puerto **no se presenta como número de serie**. Revisa datos físicos y posibles duplicados de impresoras compartidas entre varias PCs antes de etiquetar. No equivale a una auditoría física ni identifica periféricos apagados o no expuestos por Windows.
+
+## Homologación y paquetes por sistema · 0.8.0
+
+| Equipo destino | Paquete |
+|---|---|
+| Windows XP SP3, 32 bits | `PRINTER-TAB-Instalador-0.8.0-XP-x86.exe` · cliente nativo |
+| Windows 7, 32/64 bits | `PRINTER-TAB-Instalador-0.8.0-Windows7-x86.exe` · cliente nativo de 32 bits; en x64 usa WOW64 |
+| Windows 10, 32 bits (x86/x32) | `PRINTER-TAB-Instalador-0.8.0-x86.exe` |
+| Windows 10/11 y Server 2016/2025, x64 | `PRINTER-TAB-Instalador-0.8.0.exe` |
+
+Windows Server requiere **Experiencia de escritorio** para el panel gráfico; no se ha validado Server Core ni ARM64. Las compilaciones y protocolos se verifican aquí, pero falta la instalación física en cada versión destino; no se afirma haber probado esas máquinas. Python 3.13 no se utiliza en XP/7: conservan un cliente C sin Python, .NET ni PowerShell. LAN/ZeroTier/Radmin requieren una ruta accesible al servidor; el correo identifica la cuenta pero no reemplaza la conexión de red.
+
+En Releases se incluye **PRINTER-TAB-Kit-Actualizacion-0.8.0.zip** con los cuatro instaladores y `Actualizar-PRINTER-TAB.cmd`. Extrae **todo**, cierra PRINTER-TAB y ejecuta el CMD: detecta la versión de Windows y la arquitectura y abre el instalador adecuado. No necesita PowerShell ni bajar archivos desde el equipo antiguo. Instala encima sin restablecer la cuenta; los datos se conservan en el perfil de la misma edición y usuario. No migres de edición cambiando sus carpetas a mano.
+
+En **Inventario → Homologación de PCs**, el administrador puede programar una versión estable oficial para clientes modernos que ya tengan **0.8.0 o posterior**. La primera instalación de este mecanismo es manual. El cliente debe mantener panel y agente abiertos; muestra versión, arquitectura, sistema y estado. Cada cliente consulta por HTTPS el repositorio fijo `mariogonzalez-890918/PRINT_PC_APK`, elige su arquitectura y verifica tamaño/SHA256 de la publicación antes de instalar; el servidor no puede enviar URLs arbitrarias. No hay firma de código propia ni se instala una versión inferior. Requiere salida HTTPS a GitHub y está sujeto a sus límites de API; no es un mecanismo de instalación sin Internet.
+
+Se difiere la instalación si hay envíos pendientes o trabajos en las colas PRINTER-TAB. El panel se cierra para instalar y se reinicia con el agente; la consola confirma la versión al recibir su heartbeat. Revisa errores en `JADPrint/updates/<id>/apply.log` y `setup.log` del perfil local. XP/7 y el servidor continúan actualizándose manualmente con el kit; no se les envía el paquete moderno. Sistemas puede consultar homologación; solo Administrador la programa. La APK 0.6.3 se conserva porque estas funciones son de consola y clientes Windows.

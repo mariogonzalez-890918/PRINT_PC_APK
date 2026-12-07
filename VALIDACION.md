@@ -46,3 +46,23 @@ El proyecto incluye una plantilla opcional de alojamiento Python; no se contrat�
 - La etiqueta mantiene descripción/sucursal sin responsable ni PAT-. La ficha abierta desde otro navegador sin sesión sí muestra el responsable, junto con descripción/sucursal, sin formulario ni acceso a la consola. Se conserva lectura independiente del QR.
 
 - Regresión completa: 101 pruebas Python aprobadas. Ambos runtimes empaquetados verificaron selección de 53 unidades y responsable visible en ficha pública, con datos sintéticos.
+
+
+## Marca/modelo desde formulario y bordes 0.8.0 · 6 de diciembre de 2026
+
+- Chrome headless: creación de marca y modelo sin salir del alta, marca/modelo seleccionados, conservación de descripción, serie, costo y especificaciones; duplicado seleccionado sin insertarlo; cancelación y error por nombre vacío visibles en el formulario breve.
+- Bordes sólidos negros comprobados en CSS de impresión y captura revisada visualmente. QR completo dentro del marco en 25×15, 30×20 y 50×25 mm, sin recortar su margen blanco. QR renderizado decodificado con lector independiente.
+- Se conserva el flujo de selección por filtro/página, generación de 53 etiquetas en lotes, mantenimiento, movimientos, auditoría editable y ficha pública sin sesión con responsable. Sin impresiones físicas ni instalación en equipos de usuarios; validar salida real con el controlador y papel elegidos.
+
+## Inventario, perfiles, importación y homologación 0.8.0 · 6 de diciembre de 2026
+
+- Regresión completa: **120 pruebas Python aprobadas**. Después del límite adicional de columnas Excel se repitieron las tres pruebas de importación con resultado correcto.
+- Perfiles: consultas permitidas para Auditor, rechazo de escritura y acceso administrativo, gestión de Sistemas sin bajas/eliminación/desactivación, actores propios en historial, revocación al cambiar perfil/contraseña, compatibilidad de sesiones del propietario y rechazo de asociaciones huérfanas. La homologación solo se programa como Administrador; Sistemas consulta el estado.
+- Especificaciones: migración idempotente del ejemplo i9/LPDDR5/15.73 GB/968.54 GB, columnas numéricas y versión Office con dos puntos, conservación de correcciones manuales y notas. Excel sin proveedor/costos/garantías ni valores financieros en snapshots exportados.
+- Excel de importación: plantilla generada con desplegables; validación sin guardar catálogos ni activos; confirmación por SHA256 del archivo; rechazo de duplicados, fórmulas, identificadores numéricos y archivos inválidos; lote atómico sin sobrescritura. Chrome headless descargó la plantilla, cargó un archivo sintético, validó y confirmó una unidad.
+- Periféricos: EDID sintético, filtrado de impresoras virtuales, PnP separado de serie, copia repetida sin duplicar y conservación de responsable manual. Los protocolos nativos XP y Windows 7 pasaron contra servidor aislado con WMIC/Office/periféricos sintéticos; no consultaron WMI/Office reales ni imprimieron físicamente.
+- Asignación rápida: varias impresoras/receptores, conservación de permisos anteriores, idempotencia y rechazo atómico de receptores inexistentes. Chrome headless completó selección de origen, impresora y receptor y guardó la autorización.
+- Actualizaciones: origen fijo, arquitectura, metadatos/tamaño/SHA256, rechazo de URL y hash ajenos, separación de clientes antiguos/servidor, confirmación por versión del agente, staging con red simulada, rechazo de paquete modificado y espera de trabajos pendientes. Helper C# ejecutado exclusivamente en modo `--verify` con hash correcto e incorrecto; **no se ejecutó ningún instalador**.
+- `tools/check_release.py`: igualdad de todos los archivos fuente distribuidos, cabeceras PE x86/x64, importación y plantilla en ambos runtimes empaquetados y payloads nativos x86. `tools/make_update_kit.py` reúne cuatro instaladores y APK existente con manifiestos SHA256 y comprueba integridad del ZIP.
+- La UI conserva etiquetas, QR público sin sesión, búsquedas, filtros, edición, movimientos, mantenimiento, perfiles y consola original. Prueba de navegador temporal y servidor de datos ficticios; sin cambios en servicios, impresoras o cuentas reales del equipo anfitrión.
+- **Pendiente en destino:** instalación/actualización real en XP SP3, Windows 7, 10 x86/x64, 11 x64 y Server 2016/2025 con Experiencia de escritorio; prueba de impresión con drivers reales y despliegue remoto entre versiones publicadas. La disponibilidad de datos periféricos depende de WMI/EDID/controladores. El cliente nativo de 32 bits se usa mediante WOW64 en Windows 7 x64. XP/7 y el servidor se actualizan manualmente; el mecanismo remoto moderno requiere primero 0.8.0, panel/agente abiertos y acceso HTTPS a GitHub.

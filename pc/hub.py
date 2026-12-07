@@ -64,6 +64,10 @@ class Service:
             if 'responsible' not in {r['name'] for r in db.execute('PRAGMA table_info(devices)')}:
                 db.execute("ALTER TABLE devices ADD COLUMN responsible TEXT NOT NULL DEFAULT ''")
 
+        from access_control import initialize
+        initialize(self)
+        from managed_updates import initialize as initialize_updates
+        initialize_updates(self)
         from ti_inventory import Inventory
         self.ti = Inventory(self)
 
@@ -184,9 +188,9 @@ class Service:
         return {'server_id':self.server_id(),'urls':self.registration_urls(port)}
 
     def admin(self, token):
-        with self.db() as db:
-            return bool(db.execute('SELECT 1 FROM sessions WHERE token=? AND expires>?',
-                                   (digest(token), time.time())).fetchone())
+        from access_control import principal
+        user=principal(self,token)
+        return bool(user and user['role']=='administrador')
 
     def device(self, token, role=None):
         with self.db() as db:
@@ -251,6 +255,8 @@ class Service:
             db.execute('INSERT INTO inventories VALUES(?,?,?) ON CONFLICT(device) DO UPDATE SET received=excluded.received,payload=excluded.payload',(device,time.time(),data))
             from ti_audits import copy
             copy(self.ti,db,device,payload,time.time())
+            from peripherals import copy_assets
+            copy_assets(self.ti,db,device,payload,time.time())
             if request_id:db.execute("UPDATE inventory_requests SET status='complete' WHERE id=?",(request_id,))
 
     def inventory_list(self):
@@ -483,9 +489,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return content
 
     def body_json(self, limit=128*1024):
+        if getattr(self,'_json_body',None) is not None:return self._json_body
         value = json.loads(self.read_body(limit))
         if not isinstance(value, dict):
             raise ValueError('Objeto JSON requerido.')
+        self._json_body=value
         return value
 
     def token(self):
@@ -504,16 +512,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except PermissionError as e:
             if urllib.parse.urlsplit(self.path).path in ('/api/login','/api/enroll'):
                 self.server.auth_failure(self.client_address[0])
-            self.respond({'error':str(e)},403)
+            self.respond({'error':str(e),'authenticated':bool(getattr(self,'principal',None))},403)
         except (ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
             self.respond({'error': str(e)},400)
-        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError):
             pass
         except Exception:
             self.respond({'error':'Error interno; consulta al administrador.'},500)
 
     def route(self, method, path):
         s = self.service
+        self._json_body=None
+        self.principal=None
+        if path.startswith('/api/admin/'):
+            from access_control import authorize
+            authorize(self,method,path)
         if method=='POST' and path in ('/api/login','/api/enroll') and not self.server.auth_allowed(self.client_address[0]):
             # Consume a bounded auth body before closing. Unread request bytes can
             # make Windows reset the connection before the client receives HTTP 429.
@@ -524,7 +537,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'0.7.3','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'0.8.0','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
         if method=='GET' and path=='/api/admin/backup.zip':
             if not s.admin(self.token()):raise PermissionError('Se requiere sesión administradora.')
@@ -541,8 +554,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             content=public_page(s.ti,path[3:])
             self.respond(content if content else b'Ficha no disponible.',status=200 if content else 404,mime='text/html')
             return
-        if method=='GET' and path in ('/ti','/ti.js','/ti.css','/ti-public.js','/ti_extras.js'):
-            name,mime={'/ti':('ti.html','text/html'),'/ti.js':('ti.js','text/javascript'),'/ti.css':('ti.css','text/css'),'/ti-public.js':('ti-public.js','text/javascript'),'/ti_extras.js':('ti_extras.js','text/javascript')}[path]
+        if method=='GET' and path in ('/ti','/ti.js','/ti.css','/ti-public.js','/ti_extras.js','/ti_users.js'):
+            name,mime={'/ti':('ti.html','text/html'),'/ti.js':('ti.js','text/javascript'),'/ti.css':('ti.css','text/css'),'/ti-public.js':('ti-public.js','text/javascript'),'/ti_extras.js':('ti_extras.js','text/javascript'),'/ti_users.js':('ti_users.js','text/javascript')}[path]
             self.respond((Path(__file__).parent/name).read_bytes(),mime=mime)
             return
         if method == 'GET' and path in ('/', '/admin.js'):
@@ -550,26 +563,30 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond((Path(__file__).parent / name).read_bytes(), mime='text/html' if name.endswith('html') else 'text/javascript')
             return
         if method == 'POST' and path == '/api/login':
-            # Bound concurrent requests and constant work for unknown accounts.
-            b = self.body_json()
-            with s.db() as db:
-                row = db.execute('SELECT * FROM owner').fetchone()
-                valid = row and hmac.compare_digest(password_hash(str(b.get('password',''))[:500],row['salt']),row['password'])
-                if not valid or str(b.get('email','')).lower().strip() != row['email']:
-                    time.sleep(1)
-                    raise PermissionError('Correo o contraseña incorrectos.')
-                token = secrets.token_urlsafe(32)
-                db.execute('DELETE FROM sessions WHERE expires<?', (time.time(),))
-                db.execute('INSERT INTO sessions VALUES(?,?)', (digest(token),time.time()+8*3600))
-            self.respond({'token':token})
+            from access_control import login
+            b=self.body_json()
+            self.respond(login(s,b.get('email',''),b.get('password','')))
             return
         if method == 'POST' and path == '/api/enroll':
             b = self.body_json()
             self.respond(s.enroll(b['email'],b['code'],b['name'],b['role']))
             return
         if path.startswith('/api/admin/'):
-            if not s.admin(self.token()):
-                raise PermissionError('Inicia sesión como administrador.')
+            if method=='GET' and path=='/api/admin/updates':
+                from managed_updates import fleet
+                self.respond(fleet(s));return
+            if method=='POST' and path=='/api/admin/updates/schedule':
+                from managed_updates import schedule
+                self.respond(schedule(s,self.body_json()));return
+            if method=='GET' and path=='/api/admin/me':
+                from access_control import capabilities
+                self.respond(capabilities(self.principal));return
+            if method=='GET' and path=='/api/admin/users':
+                from access_control import users
+                self.respond(users(s));return
+            if method=='POST' and path=='/api/admin/users/save':
+                from access_control import save_user
+                self.respond(save_user(s,self.body_json()));return
             if path.startswith('/api/admin/ti/'):
                 from ti_routes import route
                 route(self,method,path)
@@ -623,6 +640,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 s.reset_icon()
                 self.respond({'ok':True})
                 return
+            if method == 'POST' and path == '/api/admin/quick-assignment':
+                from quick_assignment import assign
+                self.respond(assign(s,self.body_json()));return
             if method == 'POST' and path == '/api/admin/password':
                 b = self.body_json()
                 s.change_password(b['current'],b['password'],self.token())
@@ -687,8 +707,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if method == 'POST' and path.endswith('/heartbeat'):
                 b=self.body_json()
                 s.heartbeat(pc,b.get('printers'),b.get('printer_warning',''))
-                self.respond({'ok':True,'inventory_request':s.pending_inventory(pc),'_connection':s.connection_info(self.server.server_port)})
+                from managed_updates import report_version,pending
+                report_version(s,pc,b)
+                self.respond({'ok':True,'inventory_request':s.pending_inventory(pc),'update':pending(s,pc),'_connection':s.connection_info(self.server.server_port)})
                 return
+            if method=='POST' and path=='/api/pc/update-status':
+                from managed_updates import status
+                self.respond(status(s,pc,self.body_json()));return
             if method=='POST' and path=='/api/pc/inventory':
                 b=self.body_json(600*1024)
                 s.save_inventory(pc,b['inventory'],b.get('request'))

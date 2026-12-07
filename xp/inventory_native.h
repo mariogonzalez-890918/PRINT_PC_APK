@@ -124,11 +124,26 @@ static void inv_office(cJSON *summary,cJSON *components,cJSON *errors){
 #else
 static void inv_office(cJSON *summary,cJSON *components,cJSON *errors);
 #endif
+static void inv_peripherals(cJSON *report,cJSON *components,cJSON *errors){
+    const WCHAR *queries[]={L"path Win32_DesktopMonitor get Name,PNPDeviceID,MonitorManufacturer /value",L"path Win32_PointingDevice get Name,PNPDeviceID,Manufacturer /value",L"path Win32_Keyboard get Name,PNPDeviceID /value",L"path Win32_Printer get Name,PNPDeviceID,DriverName,PortName /value"};
+    const char *kinds[]={"Monitor","Mouse","Teclado","Impresora"};
+    cJSON *all=cJSON_CreateArray(),*items,*row,*item;int k,i,ok;cJSON_AddItemToObject(report,"peripherals",all);
+    for(k=0;k<4;k++){
+        items=inv_query(queries[k],kinds[k],errors,&ok);
+        for(i=0;i<cJSON_GetArraySize(items)&&cJSON_GetArraySize(all)<150;i++){
+            char hardware[900];const char *name,*pnp;row=cJSON_GetArrayItem(items,i);name=str(row,"Name");pnp=str(row,"PNPDeviceID");
+            if(!*name||inv_contains(pnp,"RDP_")||inv_contains(name,"terminal server"))continue;
+            if(k==3&&(inv_contains(name,"pdf")||inv_contains(name,"xps")||inv_contains(name,"onenote")||inv_contains(name,"evernote")||inv_contains(name,"fax")||inv_contains(name,"rustdesk")||inv_contains(name,"printhand")||inv_contains(name,"printer-tab")))continue;
+            _snprintf(hardware,sizeof hardware-1,"%.400s|%.400s",*pnp?pnp:name,str(row,"PortName"));hardware[sizeof hardware-1]=0;
+            item=cJSON_CreateObject();set(item,"kind",kinds[k]);set(item,"name",name);set(item,"model",k==3?str(row,"DriverName"):name);set(item,"manufacturer",k==0?str(row,"MonitorManufacturer"):str(row,"Manufacturer"));set(item,"hardware_id",hardware);set(item,"serial_number","");set(item,"connection","Otra");set(item,"source","WMI legacy; identificador PnP no es serie. Revisar fabricante, tipo y conexion.");cJSON_AddItemToArray(all,item);inv_component(components,kinds[k],row);
+        }cJSON_Delete(items);
+    }
+}
 static cJSON *inv_collect(void){
     cJSON *report=cJSON_CreateObject(),*summary=cJSON_CreateObject(),*components=cJSON_CreateArray(),*errors=cJSON_CreateArray(),*status=cJSON_CreateObject();
     cJSON *rows,*row;OSVERSIONINFOW os;MEMORYSTATUSEX mem;SYSTEM_INFO cpu;char value[150];int ok,i;double storage=0;SYSTEMTIME now;
     const char *fields[]={"manufacturer","model","cpu","serial_number","service_tag","asset_tag","ram_types","disk_types","disk_connections","disk_formats","antivirus_presence","antivirus","antivirus_status","office_presence","office_type","office_version",0};
-    cJSON_AddStringToObject(report,"platform","Windows");cJSON_AddStringToObject(report,"collector_version","PRINTER-TAB " PT_TARGET_A " 0.6.4-native");cJSON_AddNumberToObject(report,"schema_version",2);
+    cJSON_AddStringToObject(report,"platform","Windows");cJSON_AddStringToObject(report,"collector_version","PRINTER-TAB " PT_TARGET_A " 0.8.0-native");cJSON_AddNumberToObject(report,"schema_version",3);
     cJSON_AddItemToObject(report,"summary",summary);cJSON_AddItemToObject(report,"components",components);cJSON_AddItemToObject(report,"errors",errors);cJSON_AddItemToObject(report,"field_status",status);
     for(i=0;fields[i];i++)set(summary,fields[i],INV_UNKNOWN);
     memset(&os,0,sizeof os);os.dwOSVersionInfoSize=sizeof os;GetVersionExW(&os);GetSystemInfo(&cpu);memset(&mem,0,sizeof mem);mem.dwLength=sizeof mem;
@@ -152,6 +167,7 @@ static cJSON *inv_collect(void){
     if(ok&&!cJSON_GetArraySize(rows))set(summary,"antivirus_presence","No detectado en Seguridad de Windows");cJSON_Delete(rows);
     set(status,"antivirus_status","Un producto registrado no confirma que la proteccion este activa.");
     inv_office(summary,components,errors);
+    inv_peripherals(report,components,errors);
     for(i=0;fields[i];i++)if(!strcmp(str(summary,fields[i]),INV_UNKNOWN))set(status,fields[i],"La fuente consultada no reporto este dato; no significa que el componente este ausente.");
     set(status,"antivirus_status","Un producto registrado no confirma que la proteccion este activa.");
     if(!strcmp(str(summary,"disk_types"),INV_UNKNOWN))set(status,"disk_types","Win32_DiskDrive no confirma SSD/HDD en estos sistemas; requiere revision manual.");

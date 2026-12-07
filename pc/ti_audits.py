@@ -4,6 +4,7 @@ import sqlite3
 import uuid
 from ti_inventory import identity, now, norm
 from inventory_windows import identifier
+from ti_technical import from_summary,FIELDS
 
 UNKNOWN={'','no disponible','unknown','none','n/a','not available','default string','to be filled by o.e.m.','system serial number'}
 def value(summary,key,limit=120):
@@ -38,7 +39,9 @@ def copy(store,db,device,payload,received):
                 n=float(summary.get(key) or 0)
                 if n>0:specs.append(label+': '+str(round(n/1073741824,2)))
             except (ValueError,TypeError,OverflowError):pass
-        candidate=dict(brand_id=brand,model_id=model_id,description=d['name'][:2000],specifications='\n'.join(specs)[:8000])
+        technical=from_summary(summary)
+        notes=[line for line in specs if line.startswith(('Service Tag:','Asset Tag:'))]
+        candidate=dict(brand_id=brand,model_id=model_id,description=d['name'][:2000],specifications='\n'.join(notes)[:8000],**technical)
         if serial:candidate.update(serial_number=serial,serial_key=identity(serial))
         if branch:candidate['branch_id']=branch
         for key in ('area','responsible'):
@@ -61,11 +64,11 @@ def copy(store,db,device,payload,received):
             db.execute('INSERT INTO ti_assets('+','.join(fields)+') VALUES('+','.join('?' for _ in fields)+')',tuple(fields.values()))
             db.execute('INSERT INTO ti_sku_aliases VALUES(?,?)',(sku,ident))
             store.event(db,ident,'Copia de auditoría','Alta automática desde '+d['name']+'; revisar categoría y tipo.', 'Agente de auditoría',{},store.row(db,ident))
-            baseline=dict(candidate,serial_number=serial,serial_key=identity(serial),branch_id=branch,area=d['area'] or '',responsible=d['responsible'] or '');asset=store.row(db,ident)
+            baseline=dict(candidate,serial_number=serial,serial_key=identity(serial),branch_id=branch,area=d['area'] or '',responsible=d['responsible'] or '');baseline.update({key:candidate.get(key,None if numeric else '') for key,_,numeric in FIELDS});asset=store.row(db,ident)
         else:
             if not value(summary,'manufacturer') or not value(summary,'model'):
                 candidate.pop('brand_id',None);candidate.pop('model_id',None)
-            if not specs:candidate.pop('specifications',None)
+            if not notes:candidate.pop('specifications',None)
             updates={k:v for k,v in candidate.items() if k in baseline and asset[k]==baseline[k] and asset[k]!=v}
             # Brand/model and serial/key are indivisible pairs.
             for a,b in [('brand_id','model_id'),('serial_number','serial_key')]:
@@ -88,4 +91,7 @@ def copy(store,db,device,payload,received):
 def sync(store):
     with store.db() as db:
         rows=list(db.execute('SELECT device,received,payload FROM inventories ORDER BY received'))
-        for r in rows:copy(store,db,r['device'],json.loads(r['payload']),r['received'])
+        for r in rows:
+            payload=json.loads(r['payload']);copy(store,db,r['device'],payload,r['received'])
+            from peripherals import copy_assets
+            copy_assets(store,db,r['device'],payload,r['received'])

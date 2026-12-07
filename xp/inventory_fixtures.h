@@ -11,6 +11,10 @@ static char *inv_wmic(const WCHAR *args){
     else if(wcsstr(args,L"Win32_Processor"))s="MaxClockSpeed=2400\r\nName=CPU fixture\r\n";
     else if(wcsstr(args,L"Win32_PhysicalMemory"))s="Capacity=4294967296\r\r\nDeviceLocator=DIMM1\r\r\nMemoryType=24\r\r\nSerialNumber=RAM1\r\r\n\r\r\nCapacity=4294967296\r\nDeviceLocator=DIMM2\r\nMemoryType=24\r\nSerialNumber=RAM2\r\n";
     else if(wcsstr(args,L"Win32_DiskDrive"))s="Index=0\r\nInterfaceType=SCSI\r\nMediaType=Fixed hard disk media\r\nModel=SSD fixture\r\nSize=500000000000\r\n\r\nIndex=1\r\nInterfaceType=IDE\r\nMediaType=Fixed hard disk media\r\nModel=Unknown fixture\r\nSize=1000000000000\r\n";
+    else if(wcsstr(args,L"Win32_DesktopMonitor"))s="Name=Monitor fixture\r\nPNPDeviceID=DISPLAY/fixture\r\nMonitorManufacturer=Dell\r\n";
+    else if(wcsstr(args,L"Win32_PointingDevice"))s="Name=Mouse fixture\r\nPNPDeviceID=HID/mouse\r\n";
+    else if(wcsstr(args,L"Win32_Keyboard"))s="Name=Keyboard fixture\r\nPNPDeviceID=HID/keyboard\r\n";
+    else if(wcsstr(args,L"Win32_Printer"))s="Name=bixo fixture\r\nDriverName=BIXOLON\r\nPortName=USB001\r\n";
     else if(wcsstr(args,L"AntiVirusProduct"))s="displayName=Antivirus fixture\r\n";
     copy=(char*)malloc(strlen(s)+1);strcpy(copy,s);return copy;
 }
@@ -30,7 +34,8 @@ static int inventory_fixture_tests(void){
     CHECK(strstr(str(summary,"disk_types"),"SSD")&&!strstr(str(summary,"disk_types"),"HDD"));CHECK(!strcmp(str(summary,"disk_formats"),INV_UNKNOWN));
     CHECK(!strcmp(str(summary,"antivirus"),"Antivirus fixture"));CHECK(!strcmp(str(summary,"antivirus_status"),INV_UNKNOWN));
     CHECK(!strcmp(str(summary,"office_type"),"Microsoft Office Professional Plus 2010"));CHECK(!strcmp(str(summary,"office_version"),"14.0.7268.5000"));
-    rows=cJSON_GetObjectItem(report,"components");CHECK(cJSON_GetArraySize(rows)==9);component=cJSON_GetArrayItem(rows,0);CHECK(cJSON_IsObject(cJSON_GetObjectItem(component,"data")));cJSON_Delete(report);
+    CHECK(cJSON_GetArraySize(cJSON_GetObjectItem(report,"peripherals"))==4);
+    rows=cJSON_GetObjectItem(report,"components");CHECK(cJSON_GetArraySize(rows)==13);component=cJSON_GetArrayItem(rows,0);CHECK(cJSON_IsObject(cJSON_GetObjectItem(component,"data")));cJSON_Delete(report);
     fixture_missing=1;report=inv_collect();summary=cJSON_GetObjectItem(report,"summary");CHECK(!strcmp(str(summary,"serial_number"),INV_UNKNOWN));CHECK(!strcmp(str(summary,"office_presence"),INV_UNKNOWN));CHECK(!strcmp(str(summary,"antivirus_presence"),INV_UNKNOWN));CHECK(cJSON_GetArraySize(cJSON_GetObjectItem(report,"errors"))>=9);cJSON_Delete(report);fixture_missing=0;
     return 0;
 }

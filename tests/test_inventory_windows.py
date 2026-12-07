@@ -67,7 +67,7 @@ class WindowsInventoryTest(unittest.TestCase):
 
     def test_missing_values_explain_source_and_report_identifies_collector(self):
         report=normalize_windows({'computer':[{'Manufacturer':'Other'}],'bios':[{'SerialNumber':'DEMO'}]})
-        self.assertEqual(2,report['schema_version'])
+        self.assertEqual(3,report['schema_version'])
         self.assertIn('Número de serie',report['field_status']['service_tag'])
         self.assertIn('NVMe',report['field_status']['disk_formats'])
 

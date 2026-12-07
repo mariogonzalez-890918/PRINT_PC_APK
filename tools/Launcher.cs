@@ -29,7 +29,7 @@ class Launcher {
         try {
             string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"JADPrint","diagnostics");Directory.CreateDirectory(folder);
             path=Path.Combine(folder,"inicio-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Process.GetCurrentProcess().Id+".txt");
-            File.WriteAllText(path,"PRINTER-TAB 0.7.3 · Error de arranque\r\nWindows: "+Environment.OSVersion+"\r\nProceso de 64 bits: "+Environment.Is64BitProcess+"\r\nCLR: "+Environment.Version+"\r\n"+detail,Encoding.UTF8);
+            File.WriteAllText(path,"PRINTER-TAB 0.8.0 · Error de arranque\r\nWindows: "+Environment.OSVersion+"\r\nProceso de 64 bits: "+Environment.Is64BitProcess+"\r\nCLR: "+Environment.Version+"\r\n"+detail,Encoding.UTF8);
         } catch { path="No se pudo guardar el reporte."; }
         try { MessageBoxW(IntPtr.Zero,"No se pudo abrir PRINTER-TAB.\r\n\r\n"+error.GetType().Name+": "+error.Message+"\r\n\r\nReporte: "+path,"PRINTER-TAB · Error de arranque",0x10); } catch { }
     }
@@ -89,6 +89,7 @@ class PrintPanel : Form {
     readonly TextBox log=new TextBox();
     readonly NotifyIcon tray=new NotifyIcon();
     Button startHub,startAgent;
+    bool updating=false;readonly Timer updateTimer=new Timer {Interval=15000};
     public PrintPanel(string initialMode) {
         initial=initialMode;
         Text="PRINTER-TAB · Panel de impresión";MinimumSize=new Size(740,700);Size=new Size(850,810);
@@ -137,6 +138,7 @@ class PrintPanel : Form {
         FormClosing+=(s,e)=>{if(!exiting){e.Cancel=true;Hide();tray.ShowBalloonTip(2500,"PRINTER-TAB","Continúa en la bandeja de Windows. Usa Salir para detener los componentes.",ToolTipIcon.Info);}};
         Activated+=async(s,e)=>{if(ready&&!working)await LoadStatus();};
         Shown+=async(s,e)=>{try{await LoadStatus();if(initial=="hub")await StartHub();else if(initial=="agent")await StartAgent();}catch(Exception ex){ShowError(ex.Message);}finally{ready=true;}};
+        updateTimer.Tick+=async(s,e)=>await CheckManagedUpdate();updateTimer.Start();
     }
     Button Button(Control row,string title,Func<Task> action,int width=190) {
         var b=new Button {Text=title,Width=width,Height=44,Margin=new Padding(0,4,10,4),FlatStyle=FlatStyle.Flat,BackColor=Color.White};
@@ -360,6 +362,19 @@ class PrintPanel : Form {
         }
     }
     void OpenConsole(string suffix){Process.Start(new ProcessStartInfo(consoleUrl.TrimEnd('/')+"/"+suffix){UseShellExecute=true});}
+    async Task CheckManagedUpdate(){
+        if(!ready||working||updating||hubConfigured||Running(hub)||!Running(agent)||OwnedForms.Length>0)return;
+        updating=true;
+        try{
+            var data=json.Deserialize<Dictionary<string,object>>(await Bridge("update-ready"));
+            if(!data.ContainsKey("ready")||!(bool)data["ready"]||working||OwnedForms.Length>0||Running(hub)||!Running(agent))return;
+            string installer=Convert.ToString(data["installer"]),folder=Path.GetDirectoryName(installer),helper=Path.Combine(folder,"UpdateApply.exe");
+            File.Copy(Path.Combine(root,"UpdateApply.exe"),helper,true);
+            string arguments="\""+installer+"\" "+Convert.ToString(data["sha256"])+" "+Process.GetCurrentProcess().Id+" \""+Path.Combine(root,"PRINTER-TAB.exe")+"\"";
+            Process.Start(new ProcessStartInfo(helper,arguments){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=folder});
+            exiting=true;updateTimer.Stop();if(Running(agent)){agent.Kill();agent.WaitForExit(5000);}tray.Visible=false;tray.Dispose();Close();
+        }catch(Exception error){Append("Actualización pendiente: "+error.Message);}finally{updating=false;}
+    }
     void Stop(string mode){var p=mode=="hub"?hub:agent;if(!Running(p))return;if(MessageBox.Show(this,"¿Detener "+(mode=="hub"?"el servidor":"la recepción de impresiones")+"? Revisa los trabajos en curso antes de volver a enviarlos.","PRINTER-TAB",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes){p.Kill();p.WaitForExit(3000);UpdateState();}}
     void ExitPanel(){if((Running(hub)||Running(agent))&&MessageBox.Show(this,"Al salir se detendrán el servidor y el agente iniciados desde este panel. ¿Salir?","PRINTER-TAB",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;exiting=true;if(Running(hub))hub.Kill();if(Running(agent))agent.Kill();tray.Visible=false;tray.Dispose();Close();}
     string[] Dialog(string title,string[] labels,string[] values,bool[] passwords) {

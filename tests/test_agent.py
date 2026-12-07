@@ -13,7 +13,7 @@ import agent
 class AgentTest(unittest.TestCase):
     def test_upgraded_agent_uploads_extended_inventory_without_manual_request(self):
         class EndLoop(BaseException):pass
-        snapshot={'platform':'Windows','schema_version':2,'summary':{'os':'Windows'},'components':[]}
+        snapshot={'platform':'Windows','schema_version':3,'summary':{'os':'Windows'},'components':[]}
         submitted=[]
         def fake_api(config,path,body=None,**kwargs):
             if path=='pc/heartbeat':return {}
@@ -28,7 +28,7 @@ class AgentTest(unittest.TestCase):
             with patch.object(agent,'api',side_effect=fake_api),patch.object(agent,'printers',return_value=[]),patch.object(agent,'PrinterMonitor',return_value=monitor),patch.object(agent,'ThreadPoolExecutor',return_value=pool),patch('windows_bridge.start',side_effect=RuntimeError('Bridge disabled in test')),patch('ctypes.windll.kernel32',kernel):
                 with self.assertRaises(EndLoop):agent.run(home,interactive=False)
             self.assertEqual(snapshot,submitted[0]['inventory']);self.assertIsNone(submitted[0]['request'])
-            self.assertEqual(2,json.loads((home/'inventory-schema.json').read_text())['schema'])
+            self.assertEqual(3,json.loads((home/'inventory-schema.json').read_text())['schema'])
 
     def test_discovery_uses_isolated_native_enumeration_and_friendly_timeout(self):
         with patch.object(agent.subprocess,'run',return_value=types.SimpleNamespace(returncode=0,stdout=json.dumps({'printers':['bixo','Impresora áé']}).encode())) as run:
