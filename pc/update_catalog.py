@@ -9,9 +9,9 @@ import urllib.request
 LIMIT=1024*1024
 
 def fetch(url):
-    from managed_updates import SafeRedirect
+    from update_transport import open_official
     request=urllib.request.Request(url,headers={'User-Agent':'PRINTER-TAB-managed-update','Accept':'application/json'})
-    with urllib.request.build_opener(SafeRedirect()).open(request,timeout=20) as response:raw=response.read(LIMIT+1)
+    with open_official(request,timeout=20) as response:raw=response.read(LIMIT+1)
     if len(raw)>LIMIT:raise ValueError('El catálogo oficial excede el límite de tamaño.')
     try:return json.loads(raw)
     except (ValueError,UnicodeError,RecursionError) as error:raise ValueError('El servidor devolvió un catálogo inválido en '+urllib.parse.urlsplit(url).hostname+'.') from error
@@ -25,7 +25,9 @@ def describe(error,host,v,direct=False):
         if code==407:return 'El proxy requiere autenticación (HTTP 407). Configura la salida HTTPS del servidor para PRINTER-TAB.'
         return host+' devolvió HTTP '+str(code)+'. Reintenta la consulta más tarde.'
     reason=getattr(error,'reason',error)
-    if isinstance(reason,ssl.SSLCertVerificationError):return 'No se pudo verificar el certificado HTTPS de '+host+'. Revisa fecha/hora, certificados de Windows y el proxy del servidor.'
+    if isinstance(reason,ssl.SSLCertVerificationError):
+        native=getattr(reason,'winhttp_code',None)
+        return ('Windows/WinHTTP también rechazó el certificado HTTPS de '+host+' (código '+str(native)+').' if native else 'No se pudo verificar el certificado HTTPS de '+host+'.')+' Revisa fecha/hora, certificados de Windows y el proxy del servidor.'
     if isinstance(reason,socket.gaierror):return 'El servidor no pudo resolver '+host+'. Revisa DNS y conexión a Internet.'
     if isinstance(reason,(TimeoutError,socket.timeout)):return 'Se agotó el tiempo de conexión HTTPS con '+host+'. Revisa la salida a Internet del servidor.'
     return 'No se pudo conectar por HTTPS con '+host+'. Revisa Internet, proxy y permisos de salida del servidor.'

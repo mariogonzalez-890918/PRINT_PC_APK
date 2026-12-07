@@ -71,7 +71,8 @@ def release_assets(v):
 def check_release(body):
     target=body.get('version');version(target);assets=release_assets(target)
     names=[package(assets,target,arch)['name'] for arch in ('x64','x86')]
-    return {'ok':True,'version':target,'packages':names,'message':'El servidor pudo consultar v'+target+' y sus paquetes x64/x86. Los clientes deben tener también salida HTTPS a GitHub.'}
+    from update_transport import backend
+    return {'ok':True,'version':target,'packages':names,'transport':backend(),'message':'El servidor pudo consultar v'+target+' y sus paquetes x64/x86. HTTPS: '+backend()+'. Los clientes deben tener también salida HTTPS a GitHub.'}
 
 def package(assets,v,arch):
     if arch not in ('x64','x86'):raise ValueError('Arquitectura no admitida.')
@@ -118,7 +119,8 @@ def stage(home,config,task):
     directory=Path(home).parent/'updates'/task['id'];directory.mkdir(parents=True,exist_ok=True);destination=directory/'installer.exe';temp=directory/'installer.part';digest=hashlib.sha256();count=0
     try:
         req=urllib.request.Request(item['browser_download_url'],headers={'User-Agent':'PRINTER-TAB-managed-update'})
-        with urllib.request.build_opener(SafeRedirect()).open(req,timeout=60) as r,temp.open('wb') as output:
+        from update_transport import open_official
+        with open_official(req,timeout=60) as r,temp.open('wb') as output:
             while True:
                 block=r.read(1024*1024)
                 if not block:break
