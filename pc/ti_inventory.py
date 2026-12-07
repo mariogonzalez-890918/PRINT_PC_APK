@@ -90,6 +90,8 @@ class Inventory:
             for branch in BRANCHES:self.named(db,'branches',branch)
         from ti_technical import migrate
         migrate(self)
+        from ti_delete import initialize as initialize_deletion
+        initialize_deletion(self)
         from ti_audits import sync
         sync(self)
         from ti_qr import initialize
@@ -114,9 +116,12 @@ class Inventory:
 
     def audits(self):
         data=self.service.inventory_list()
-        with self.service.db() as db:links={r['device']:dict(r) for r in db.execute('SELECT device,asset_id,error FROM ti_audit_links')}
+        with self.service.db() as db:
+            links={r['device']:dict(r) for r in db.execute('SELECT device,asset_id,error FROM ti_audit_links')}
+            excluded={r[0] for r in db.execute('SELECT device FROM ti_excluded_sources')}
         for item in data:
             link=links.get(item['id'],{});item['asset_id']=link.get('asset_id');item['copy_error']=link.get('error','')
+            if item['id'] in excluded:item['copy_error']='Activo eliminado del inventario por Administrador; copia automática excluida.'
         return {'devices':data}
 
     def catalogs(self):

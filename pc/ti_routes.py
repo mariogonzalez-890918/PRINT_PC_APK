@@ -24,6 +24,10 @@ def route(handler,method,path):
             handler.respond(store.excel(filters),mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');return
         else:raise ValueError('Consulta de Inventario TI inexistente.')
     elif method=='POST':
+        if endpoint=='delete':
+            from ti_delete import delete
+            if handler.principal['role']!='administrador':raise PermissionError('Solo Administrador puede eliminar activos.')
+            handler.respond(delete(store,handler.body_json(3*1024*1024),handler.principal['email']));return
         if endpoint in ('import-preview','import-commit'):
             from ti_import import process
             content=handler.read_body(5*1024*1024)

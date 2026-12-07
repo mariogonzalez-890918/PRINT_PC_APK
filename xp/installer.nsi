@@ -2,7 +2,7 @@
 !include "MUI2.nsh"
 !include "WinVer.nsh"
 Name "PRINTER-TAB XP"
-OutFile "..\dist\PRINTER-TAB-Instalador-0.8.0-XP-x86.exe"
+OutFile "..\dist\PRINTER-TAB-Instalador-0.8.1-XP-x86.exe"
 InstallDir "$LOCALAPPDATA\Programs\PRINTER-TAB-XP"
 InstallDirRegKey HKCU "Software\PRINTER-TAB-XP" "InstallDir"
 RequestExecutionLevel user
@@ -61,7 +61,7 @@ Section "PRINTER-TAB XP"
  CreateShortCut "$SMPROGRAMS\PRINTER-TAB XP\Desinstalar.lnk" "$INSTDIR\Desinstalar.exe"
  WriteRegStr HKCU "Software\PRINTER-TAB-XP" "InstallDir" "$INSTDIR"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\PRINTER-TAB-XP" "DisplayName" "PRINTER-TAB XP"
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\PRINTER-TAB-XP" "DisplayVersion" "0.8.0-XP experimental"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\PRINTER-TAB-XP" "DisplayVersion" "0.8.1-XP experimental"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\PRINTER-TAB-XP" "UninstallString" '$\"$INSTDIR\Desinstalar.exe$\"'
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\PRINTER-TAB-XP" "DisplayIcon" "$INSTDIR\app.ico"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\PRINTER-TAB-XP" "Publisher" "Área de TI GMP"

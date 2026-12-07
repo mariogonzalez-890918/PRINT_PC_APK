@@ -15,6 +15,7 @@ def value(summary,key,limit=120):
     return ''.join(c for c in v if ord(c)>=32)[:limit]
 
 def copy(store,db,device,payload,received):
+    if db.execute('SELECT 1 FROM ti_excluded_sources WHERE device=?',(device,)).fetchone():return
     d=db.execute('SELECT * FROM devices WHERE id=?',(device,)).fetchone()
     if not d:return
     link=db.execute('SELECT * FROM ti_audit_links WHERE device=?',(device,)).fetchone()
