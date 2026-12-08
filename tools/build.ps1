@@ -48,12 +48,12 @@ if ($Architecture -eq 'x86') {
     $runtimeSource=Join-Path $cacheRoot 'python-x86'
     $sumatraSource=Join-Path $cacheRoot 'sumatra-x86'
     $packageRoot=Join-Path $cacheRoot 'package-x86'
-    $installerName='PRINTER-TAB-Instalador-0.9.1-x86'
+    $installerName='PRINTER-TAB-Instalador-0.9.2-x86'
 } else {
     $runtimeSource=Join-Path $cacheRoot 'python'
     $sumatraSource=Join-Path $cacheRoot 'sumatra'
     $packageRoot=Join-Path $cacheRoot 'package'
-    $installerName='PRINTER-TAB-Instalador-0.9.1'
+    $installerName='PRINTER-TAB-Instalador-0.9.2'
 }
 if (!(Test-Path -LiteralPath (Join-Path $runtimeSource 'python.exe'))) { throw 'Falta el runtime. Para x86 ejecuta tools/prepare_x86.py primero.' }
 New-Item -ItemType Directory -Force -Path $packageRoot,(Join-Path $packageRoot 'runtime'),(Join-Path $packageRoot 'pc'),(Join-Path $packageRoot 'engine') | Out-Null

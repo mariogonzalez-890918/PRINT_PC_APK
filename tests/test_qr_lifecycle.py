@@ -29,15 +29,15 @@ class LifecycleTest(unittest.TestCase):
     def test_deleted_qr_stays_suspended_then_reassigns_same_url(self):
         old=self.create(description='Anterior');new=self.create(description='Destino');token=self.token(old)
         delete(self.store,dict(ids=[old],confirm=True),self.actor);data=public_data(self.store,token);self.assertEqual(data['status'],'suspended');self.assertIsNone(data['asset'])
-        scope=self.scope(token,'sistemas');self.apply(token,scope,'bind',asset_id=new)
+        scope=self.scope(token,'administrador_ti');self.apply(token,scope,'bind',asset_id=new)
         self.assertEqual(public_data(self.store,token)['asset']['description'],'Destino');self.assertEqual(Service(self.temp.name).ti.detail(new)['asset']['id'],new)
     def test_baja_requires_explicit_asset_reactivation_and_role(self):
         ident=self.create();token=self.token(ident);self.store.move(dict(id=ident,version=1,action='Baja',reason='Retiro'),self.actor)
-        self.assertEqual(public_data(self.store,token)['status'],'suspended');scope=self.scope(token,'sistemas')
+        self.assertEqual(public_data(self.store,token)['status'],'suspended');scope=self.scope(token,'administrador_ti')
         with self.assertRaises(ValueError):self.apply(token,scope,'activate')
         self.apply(token,scope,'activate',reactivate_asset=True);self.assertEqual(self.store.detail(ident)['asset']['state'],'Operativo');self.assertEqual(public_data(self.store,token)['status'],'active')
     def test_pending_blank_creates_new_asset_atomically_with_new_brand_model(self):
-        token=self.token();scope=self.scope(token,'sistemas');self.assertEqual(public_data(self.store,token)['status'],'inactive')
+        token=self.token();scope=self.scope(token,'administrador_ti');self.assertEqual(public_data(self.store,token)['status'],'inactive')
         body=dict(category_id=self.category,type_id=self.equipment['id'],brand='Nueva QR',model='Modelo QR',description='Equipo nuevo desde QR',branch_id=self.branch,area='Caja',state='En stock por asignarse',serial_number='QR-001')
         result=self.apply(token,scope,'create',asset=body);self.assertEqual(result['asset']['brand'],'Nueva QR');self.assertEqual(result['asset']['area'],'Caja');self.assertEqual(self.store.listing({})['total'],1)
         self.apply(token,scope,'inactive');self.assertIsNone(public_data(self.store,token)['asset']);self.assertEqual(public_data(self.store,token)['status_label'],'Inactivo');self.apply(token,scope,'activate');self.assertEqual(public_data(self.store,token)['asset']['description'],body['description'])
@@ -49,16 +49,16 @@ class LifecycleTest(unittest.TestCase):
         with self.assertRaises(ValueError):manage(self.store,token,scope,dict(action='create',revision=999,asset=body))
         self.assertEqual(self.store.listing({})['total'],1)
     def test_scope_is_not_console_login_is_bound_to_qr_and_revoked_on_role_change(self):
-        first=self.token();other=self.token();scope=self.scope(first,'sistemas');self.assertFalse(self.service.admin(scope))
+        first=self.token();other=self.token();scope=self.scope(first,'administrador_ti');self.assertFalse(self.service.admin(scope))
         with self.assertRaises(PermissionError):authenticated(self.store,other,scope,'state')
-        save_user(self.service,dict(operation='update',email='sistemas@example.test',name='Changed',role='auditor',enabled=True,password=''))
+        save_user(self.service,dict(operation='update',email='administrador_ti@example.test',name='Changed',role='auditor',enabled=True,password=''))
         with self.assertRaises(PermissionError):self.apply(first,scope,'suspend')
     def test_expiry_and_password_change_revoke_scoped_access(self):
-        token=self.token();scope=self.scope(token,'sistemas')
+        token=self.token();scope=self.scope(token,'administrador_ti')
         with self.service.db() as db:db.execute('UPDATE ti_qr_sessions SET expires=0')
         with self.assertRaises(PermissionError):authenticated(self.store,token,scope,'state')
-        scope=login(self.store,token,dict(email='sistemas@example.test',password='1234'))['scope']
-        save_user(self.service,dict(operation='update',email='sistemas@example.test',name='Changed',role='sistemas',enabled=True,password='5678'))
+        scope=login(self.store,token,dict(email='administrador_ti@example.test',password='1234'))['scope']
+        save_user(self.service,dict(operation='update',email='administrador_ti@example.test',name='Changed',role='administrador_ti',enabled=True,password='5678'))
         with self.assertRaises(PermissionError):authenticated(self.store,token,scope,'state')
     def test_auditor_and_wrong_password_cannot_register_or_manage_qr(self):
         token='A'*16;before=self.store.listing({})['total'];self.assertIn('Por activar',public_page(self.store,token).decode())

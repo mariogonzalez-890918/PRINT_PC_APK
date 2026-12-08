@@ -14,6 +14,6 @@ CATEGORIES = [
  ('SOF','Software y licenciamiento','SOP:Sistema operativo|ANT:Antivirus|OFI:Licencia ofimática|ERP:Licencia ERP|DIS:Licencia de diseño|SEG:Licencia de seguridad|REM:Licencia de acceso remoto|SER:Licencia de servidor|SAS:Suscripción SaaS'),
 ]
 KINDS = ['Activo inventariable','Accesorio','Consumible']
-STATES = ['Operativo','En reparación','En mantenimiento','En almacén','En stock por asignarse','Baja']
+STATES = ['Activo','Inactivo','Operativo','En reparación','En mantenimiento','En almacén','En stock por asignarse','Baja']
 CONNECTIONS = ['No aplica','USB','Ethernet','Wi-Fi','Bluetooth','Serial','Paralelo','Interno','Mixta','Otra']
 BRANCHES = ['EJIDOS','SAN PABLO','EJE8','CUAUTITLAN']

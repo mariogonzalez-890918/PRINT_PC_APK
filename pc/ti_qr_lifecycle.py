@@ -49,6 +49,7 @@ def public_data(store,token,db=None):
     if row['asset_id']:
         a=store.row(db,row['asset_id'])
         if a['state']=='Baja':row['status']='suspended'
+        elif a['state']=='Inactivo':row['status']='inactive'
         elif row['status']=='active':
             asset={k:a[k] for k in ('sku','equipment_type','brand','model','description','branch','area','responsible','state','updated_at')}
             latest=db.execute('SELECT max(received) FROM ti_audit_links WHERE asset_id=?',(a['id'],)).fetchone()[0]
@@ -61,7 +62,7 @@ def public_data(store,token,db=None):
 def credentials(db,email):
     row=db.execute('SELECT * FROM owner WHERE email=?',(email,)).fetchone()
     if row:return dict(row,role='administrador')
-    row=db.execute("SELECT * FROM staff_users WHERE email=? AND enabled=1 AND role='sistemas'",(email,)).fetchone()
+    row=db.execute("SELECT * FROM staff_users WHERE email=? AND enabled=1 AND role='administrador_ti'",(email,)).fetchone()
     return dict(row) if row else None
 
 def stamp(row):return hashlib.sha256((row['salt']+'|'+row['password']+'|'+row['role']).encode()).hexdigest()
@@ -70,7 +71,7 @@ def login(store,token,body):
     from hub import password_hash,digest
     if not valid(token):raise ValueError('QR inválido.')
     email=text(body.get('email',''),'Correo',200,True).lower();password=body.get('password','')
-    if not isinstance(password,str) or not 4<=len(password)<=200:raise PermissionError('Se requieren credenciales de Administrador o Sistemas.')
+    if not isinstance(password,str) or not 4<=len(password)<=200:raise PermissionError('Se requieren credenciales de Administrador o Superadministrador.')
     with store.db() as db:
         row=credentials(db,email)
         if not row or not hmac.compare_digest(password_hash(password,row['salt']),row['password']):
@@ -85,7 +86,7 @@ def authorize(db,token,scope):
     from hub import digest
     row=db.execute('SELECT * FROM ti_qr_sessions WHERE key=? AND token=? AND expires>?',(digest(scope),token,time.time())).fetchone()
     identity=credentials(db,row['actor']) if row else None
-    if not identity or not hmac.compare_digest(row['stamp'],stamp(identity)):raise PermissionError('Valida otra vez las credenciales de Administrador o Sistemas para este QR.')
+    if not identity or not hmac.compare_digest(row['stamp'],stamp(identity)):raise PermissionError('Valida otra vez las credenciales de Administrador o Superadministrador para este QR.')
     return row['actor']
 
 def authenticated(store,token,scope,kind,query=''):
@@ -97,7 +98,7 @@ def authenticated(store,token,scope,kind,query=''):
             result['states']=[v for v in ASSET_STATES if v!='Baja'];return result
         if kind=='assets':
             q='%'+text(query,'Búsqueda',200)+'%'
-            rows=[dict(r) for r in db.execute(SELECT+" WHERE a.state<>'Baja' AND (a.sku LIKE ? OR a.description LIKE ? OR a.serial_number LIKE ?) ORDER BY a.description,a.sku LIMIT 50",(q,q,q))]
+            rows=[dict(r) for r in db.execute(SELECT+" WHERE a.state NOT IN ('Baja','Inactivo') AND (a.sku LIKE ? OR a.description LIKE ? OR a.serial_number LIKE ?) ORDER BY a.description,a.sku LIMIT 50",(q,q,q))]
             return {'items':[{k:r[k] for k in ('id','sku','description','branch','area','state','brand','model')} for r in rows]}
         row=record(db,token);asset=store.row(db,row['asset_id']) if row['asset_id'] else None
         return dict(public_data(store,token,db),linked_asset=dict(id=asset['id'],sku=asset['sku'],description=asset['description'],state=asset['state']) if asset else None)
@@ -128,16 +129,16 @@ def manage(store,token,scope,body):
         elif action=='activate':
             if not target:raise ValueError('Asigna un equipo existente o registra uno nuevo.')
             asset=store.row(db,target)
-            if asset['state']=='Baja':
+            if asset['state'] in ('Baja','Inactivo'):
                 if body.get('reactivate_asset') is not True:raise ValueError('Confirma también la reactivación del equipo dado de baja.')
-                db.execute("UPDATE ti_assets SET state='Operativo',retired_at='',updated_at=?,version=version+1 WHERE id=?",(now(),target))
+                db.execute("UPDATE ti_assets SET state=?,retired_at='',updated_at=?,version=version+1 WHERE id=?",('Activo' if asset['state']=='Inactivo' else 'Operativo',now(),target))
                 store.event(db,target,'Reactivación','Reactivación autorizada desde QR',actor,asset,store.row(db,target))
             status='active'
         elif action=='inactive':status='inactive'
         elif action=='suspend':status='suspended'
         if status=='inactive' and target and store.row(db,target)['state']=='Baja':raise ValueError('El equipo está de baja. Reactívalo o reasigna su QR.')
         if status=='active':
-            if not target or store.row(db,target)['state']=='Baja':raise ValueError('Elige un activo vigente; el equipo seleccionado está dado de baja.')
+            if not target or store.row(db,target)['state'] in ('Baja','Inactivo'):raise ValueError('Elige un activo vigente; el equipo seleccionado está dado de baja.')
         db.execute('UPDATE ti_qr_tokens SET asset_id=?,status=?,revision=revision+1,updated_at=?,updated_by=? WHERE token=?',(target,status,now(),actor,token))
         event(db,token,action,row['asset_id'],target,actor)
         return public_data(store,token,db)

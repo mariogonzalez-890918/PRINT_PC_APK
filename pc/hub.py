@@ -537,7 +537,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'0.9.1','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'0.9.2','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
         if method=='GET' and path=='/api/admin/backup.zip':
             if not s.admin(self.token()):raise PermissionError('Se requiere sesión administradora.')
@@ -604,11 +604,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.respond({'ok':True,'branch':s.assign_branch(b.get('devices'),b.get('branch'),b.get('area'),b.get('responsible'))})
                 return
             if method=='GET' and path=='/api/admin/inventory':
-                self.respond({'devices':s.inventory_list()})
+                from access_control import visible_inventory
+                rows=s.inventory_list();self.respond({'devices':visible_inventory(s,rows) if self.principal['role']=='auditor' else rows})
                 return
             if method=='GET' and path=='/api/admin/inventory.xlsx':
                 from inventory import export_xlsx
-                self.respond(export_xlsx(s.inventory_list()),mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+                from access_control import visible_inventory
+                rows=s.inventory_list()
+                self.respond(export_xlsx(visible_inventory(s,rows) if self.principal['role']=='auditor' else rows),mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
                 return
             if method=='POST' and path=='/api/admin/inventory/request':
                 self.respond({'id':s.request_inventory(self.body_json()['device'])})

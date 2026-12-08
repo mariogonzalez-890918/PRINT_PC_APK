@@ -22,8 +22,9 @@ with tempfile.TemporaryDirectory(prefix='printer-tab-ti-ui-') as folder:
     book.save(root/'.build/ti-import-ui.xlsx')
     server=Server(('127.0.0.1',0),service);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     try:
-        result=subprocess.run(['node',str(root/'tools/test_ti_ui.cjs'),'http://127.0.0.1:'+str(server.server_port),str(root/'.build'),fixture['token']],timeout=180,cwd=root)
-        if result.returncode:raise SystemExit(result.returncode)
+        if '--qr-only' not in sys.argv:
+            result=subprocess.run(['node',str(root/'tools/test_ti_ui.cjs'),'http://127.0.0.1:'+str(server.server_port),str(root/'.build'),fixture['token']],timeout=180,cwd=root)
+            if result.returncode:raise SystemExit(result.returncode)
         result=subprocess.run(['node',str(root/'tools/test_qr_lifecycle_ui.cjs'),'http://127.0.0.1:'+str(server.server_port),str(root/'.build')],timeout=180,cwd=root)
         if result.returncode:raise SystemExit(result.returncode)
     finally:server.shutdown();server.server_close();thread.join(3)

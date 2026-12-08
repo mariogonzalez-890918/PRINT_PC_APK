@@ -7,10 +7,12 @@ def route(handler,method,path):
     if any(len(values)!=1 for values in query.values()):raise ValueError('Filtro repetido.')
     filters={key:values[0] for key,values in query.items()}
     endpoint=path.removeprefix('/api/admin/ti/')
+    auditor=handler.principal['role']=='auditor'
+    if auditor:filters['_hide_inactive']=True
     if method=='GET':
         if endpoint=='peripheral-preview':
             from peripheral_review import listing
-            handler.respond(listing(store));return
+            handler.respond({'items':[]} if auditor else listing(store));return
         if endpoint=='excluded':
             if handler.principal['role']!='administrador':raise PermissionError('Solo Administrador puede autorizar detecciones.')
             from ti_delete import excluded
@@ -21,16 +23,25 @@ def route(handler,method,path):
         elif endpoint=='qr-settings':
             from ti_qr import settings
             result=settings(store,handler.server.server_port)
-        elif endpoint=='audits':result=store.audits()
+        elif endpoint=='audits':
+            result=store.audits()
+            if auditor:
+                from access_control import visible_inventory
+                result['devices']=visible_inventory(handler.service,result['devices'])
         elif endpoint=='catalogs':result=store.catalogs()
         elif endpoint=='assets':result=store.listing(filters)
         elif endpoint=='selection':result=store.selection(filters)
-        elif endpoint=='asset':result=store.detail(filters.get('id',''))
+        elif endpoint=='asset':
+            result=store.detail(filters.get('id',''))
+            if auditor and result['asset']['state']=='Inactivo':raise PermissionError('Artículo no disponible para este perfil.')
         elif endpoint=='reports':result=store.reports(filters)
         elif endpoint=='export.xlsx':
             handler.respond(store.excel(filters),mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');return
         else:raise ValueError('Consulta de Inventario TI inexistente.')
     elif method=='POST':
+        if endpoint in ('asset-status','qr-release'):
+            from ti_asset_status import change
+            handler.respond(change(store,handler.body_json(),handler.principal['email'],endpoint));return
         if endpoint=='peripheral-approve':
             from peripheral_review import decide
             handler.respond(decide(store,handler.body_json(1024*1024),handler.principal['email']));return

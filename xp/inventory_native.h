@@ -143,7 +143,7 @@ static cJSON *inv_collect(void){
     cJSON *report=cJSON_CreateObject(),*summary=cJSON_CreateObject(),*components=cJSON_CreateArray(),*errors=cJSON_CreateArray(),*status=cJSON_CreateObject();
     cJSON *rows,*row;OSVERSIONINFOW os;MEMORYSTATUSEX mem;SYSTEM_INFO cpu;char value[150];int ok,i;double storage=0;SYSTEMTIME now;
     const char *fields[]={"manufacturer","model","cpu","serial_number","service_tag","asset_tag","ram_types","disk_types","disk_connections","disk_formats","antivirus_presence","antivirus","antivirus_status","office_presence","office_type","office_version",0};
-    cJSON_AddStringToObject(report,"platform","Windows");cJSON_AddStringToObject(report,"collector_version","PRINTER-TAB " PT_TARGET_A " 0.9.1-native");cJSON_AddNumberToObject(report,"schema_version",3);
+    cJSON_AddStringToObject(report,"platform","Windows");cJSON_AddStringToObject(report,"collector_version","PRINTER-TAB " PT_TARGET_A " 0.9.2-native");cJSON_AddNumberToObject(report,"schema_version",3);
     cJSON_AddItemToObject(report,"summary",summary);cJSON_AddItemToObject(report,"components",components);cJSON_AddItemToObject(report,"errors",errors);cJSON_AddItemToObject(report,"field_status",status);
     for(i=0;fields[i];i++)set(summary,fields[i],INV_UNKNOWN);
     memset(&os,0,sizeof os);os.dwOSVersionInfoSize=sizeof os;GetVersionExW(&os);GetSystemInfo(&cpu);memset(&mem,0,sizeof mem);mem.dwLength=sizeof mem;

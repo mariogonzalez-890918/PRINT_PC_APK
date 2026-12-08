@@ -3,10 +3,10 @@ from pathlib import Path
 import hashlib
 import json
 import zipfile
-ROOT=Path(__file__).resolve().parents[1];DIST=ROOT/'dist';VERSION='0.9.1'
+ROOT=Path(__file__).resolve().parents[1];DIST=ROOT/'dist';VERSION='0.9.2'
 installers=['PRINTER-TAB-Instalador-'+VERSION+suffix+'.exe' for suffix in ('','-x86','-XP-x86','-Windows7-x86')]
 apk='PRINTER-TAB-Android-0.6.3.apk';kit='PRINTER-TAB-Kit-Actualizacion-'+VERSION+'.zip'
-readme='''PRINTER-TAB 0.9.1 - Kit de actualizacion de PCs
+readme='''PRINTER-TAB 0.9.2 - Kit de actualizacion de PCs
 Aplicaciones gestionadas, desarrolladas y administradas por Area de TI GMP
 sistemas@grupomipan.com
 

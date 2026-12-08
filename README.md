@@ -400,3 +400,17 @@ Actualiza el **servidor** instalando encima con el mismo usuario, sin restablece
 - **Revisar periféricos pendientes**: muestra PC, tipo, nombre, serie y estado. Selecciona y aprueba los que deseas incorporar; **No incorporar seleccionados** conserva la decisión en futuros reportes. Los activos ya vinculados se actualizan preservando correcciones manuales, sin volver a crearse. Los eliminados permanecen bloqueados hasta la autorización explícita del Administrador. Una vista previa que cambió requiere nueva revisión; el lote se confirma de manera atómica. Los periféricos sin serie o con datos genéricos requieren comprobación física antes de aprobarlos, especialmente si aparecen desde varias PCs.
 
 Los perfiles se conservan: Administrador y Sistemas editan/importan y aprueban periféricos; Auditor únicamente consulta y exporta. Sistemas no puede eliminar ni dar de baja activos.
+
+
+## Etiqueta de 3.5 × 3.5 cm · 0.9.2
+
+El formato cuadrado predeterminado y los QR por activar ahora miden **35 × 35 mm** con borde negro. El ID patrimonial aparece debajo del QR; no se imprime SKU. En el formato General también se sustituye el SKU impreso por el ID patrimonial. La hoja A4 usa cinco columnas para respetar márgenes y tamaño físico; en rollo cada página mide 35 × 35 mm. Imprime al 100 %, sin ajustar. Los SKU internos y los enlaces QR existentes se conservan. Actualiza el servidor y recarga la consola; no requiere reinstalar los clientes para este cambio.
+
+
+### Estado del equipo, perfiles y QR · 0.9.2
+
+El estado del equipo admite **Activo** e **Inactivo**, además de los estados anteriores. Está disponible en Alta/Editar, filtros, plantilla de importación y columna Estado del Excel exportado editable. Ver / gestionar incluye botones para cambiarlo. Los inactivos no aparecen en el listado, detalle, reportes, selección ni Excel del perfil Auditor; tampoco se muestran en sus auditorías de equipos vinculados. La restricción se aplica en el servidor.
+
+Al escanear el QR de un equipo Inactivo no se muestran sus datos. La activación requiere clave de **Administrador** o **Superadministrador**, con confirmación de reactivación. Sistemas y Auditor no pueden usar la credencial QR ni activar un equipo previamente Inactivo por consola o importación. El Superadministrador es la cuenta principal existente; desde Usuarios y perfiles puede crear Administradores delegados para gestionar inventario y activar por QR. Estos administradores no pueden administrar usuarios, eliminar, dar bajas, cambiar infraestructura ni restablecer el servidor: esas facultades siguen reservadas a la cuenta principal.
+
+**Liberar QR para otra asignación** conserva el activo y desvincula sus etiquetas, que quedan Suspendidas sin mostrar datos anteriores. **Eliminar equipo y liberar QR** (cuenta principal) borra el activo y deja sus QR reutilizables con autorización. Siempre reimprime la etiqueta tras reasignarla para que el ID patrimonial físico corresponda al nuevo activo. La eliminación mantiene el bloqueo de detección automática anterior.

@@ -221,6 +221,9 @@ class Inventory:
         with (self.db() if db is None else nullcontext(db)) as db:
             old=self.row(db,b.get('id'));self.version(old,b)
             values=self.fields(db,{**{key:old[key] for key,_,_ in FIELDS},**b})
+            if old['state']=='Inactivo' and values['state']!='Inactivo':
+                from access_control import can_activate
+                if not can_activate(db,actor):raise PermissionError('Solo Administrador o Superadministrador puede activar un equipo inactivo.')
             if old['state']=='Baja':raise ValueError('Un artículo dado de baja conserva su historial y no admite cambios.')
             if values['state']=='Baja':raise ValueError('Usa Dar de baja para registrar el motivo.')
             if (values['type_id'],values['category_id'])!=(old['type_id'],old['category_id']):
@@ -278,6 +281,7 @@ class Inventory:
 
     def where(self,filters):
         clauses=[];params=[]
+        if filters.get('_hide_inactive'):clauses.append("a.state<>'Inactivo'")
         for key,column in [('category_id','a.category_id'),('brand_id','a.brand_id'),('branch_id','a.branch_id')]:
             if filters.get(key):clauses.append(column+'=?');params.append(number(filters[key],key))
         for key in ('state','kind','responsible'):
