@@ -45,6 +45,9 @@ def route(handler,method,path):
         if endpoint=='peripheral-approve':
             from peripheral_review import decide
             handler.respond(decide(store,handler.body_json(1024*1024),handler.principal['email']));return
+        if endpoint=='label-batch':
+            from ti_qr import label_batch
+            handler.respond(label_batch(store,handler.body_json()));return
         if endpoint=='qr-blank':
             from ti_qr import blank_labels
             handler.respond(blank_labels(store,handler.body_json()));return
