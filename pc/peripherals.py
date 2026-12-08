@@ -50,10 +50,13 @@ def copy_assets(store,db,device,payload,received):
         if not isinstance(item,dict) or item.get('kind') not in ('Monitor','Mouse','Teclado','Impresora','Escáner','Webcam'):continue
         def clean(key,default=''):return str(item.get(key) or default).strip()[:400]
         kind=clean('kind');name=clean('name',kind);hardware=clean('hardware_id') or name
-        source=device+'/peripheral/'+hashlib.sha256((kind+'|'+hardware).encode()).hexdigest()[:24]
+        from peripheral_review import source_id,observe
+        source=source_id(device,item)
+        decision=observe(db,source,device,item,received)
         if db.execute('SELECT 1 FROM ti_excluded_sources WHERE device=?',(source,)).fetchone():continue
         prior=db.execute('SELECT * FROM ti_audit_links WHERE device=?',(source,)).fetchone()
         if prior and not prior['error'] and prior['received']>=received:continue
+        if (not prior or not prior['asset_id']) and decision!='approved':continue
         db.execute('SAVEPOINT copy_peripheral')
         try:
             cat='IMP' if kind=='Impresora' else 'PER';code={'Monitor':'MON','Mouse':'MOU','Teclado':'TEC','Impresora':'GEN','Escáner':'ESC','Webcam':'WEB'}[kind]

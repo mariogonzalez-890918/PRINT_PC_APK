@@ -23,10 +23,14 @@ if len(sys.argv)>1 and sys.argv[1]=='--runtime':
         assert len(service.ti.catalogs()['technical_fields'])==len(FIELDS)
         assert len(template(service.ti))>1000
         pc=service.register_pc('Synthetic',[]);service.save_inventory(pc['id'],{'platform':'Windows','schema_version':3,'summary':{'os':'Windows fixture'},'components':[],'peripherals':[{'kind':'Mouse','name':'Synthetic mouse','hardware_id':'HID/fixture'}]})
+        assert service.ti.listing({})['total']==1
+        from peripheral_review import listing,decide
+        pending=listing(service.ti)['items'];assert len(pending)==1
+        decide(service.ti,{'decision':'approved','items':pending},'test@example.test')
         assert service.ti.listing({})['total']==2
         from quick_assignment import assign
         from managed_updates import fleet
-        assert fleet(service)['version']==VERSION=='0.9.0'
+        assert fleet(service)['version']==VERSION=='0.9.1'
     print('Packaged runtime inventory, template, peripherals, roles and updates: OK');sys.exit(0)
 for package,arch in [('package',0x8664),('package-x86',0x14c)]:
     folder=ROOT/'.build'/package

@@ -43,3 +43,5 @@ field($('catalogForm'),'catalog').onchange=catalogFields;$('catalogForm').onsubm
 $('export').onclick=run(download);$('reportExcel').onclick=run(download);$('closeDetail').onclick=()=>$('detail').close();
 
 run(async()=>{if(!token){$('auth').hidden=false;return;}const identity=await legacy('me');applyUserRole(identity);await loadCatalogs();resetEntry();catalogFields();await initExtras();await initUsers();await initFleet();await initDetectionAuthorization();initImport();await refresh();$('workspace').hidden=false;})();
+
+if(location.hash==='#audits')tab('audits');

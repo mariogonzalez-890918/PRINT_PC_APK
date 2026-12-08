@@ -8,6 +8,9 @@ def route(handler,method,path):
     filters={key:values[0] for key,values in query.items()}
     endpoint=path.removeprefix('/api/admin/ti/')
     if method=='GET':
+        if endpoint=='peripheral-preview':
+            from peripheral_review import listing
+            handler.respond(listing(store));return
         if endpoint=='excluded':
             if handler.principal['role']!='administrador':raise PermissionError('Solo Administrador puede autorizar detecciones.')
             from ti_delete import excluded
@@ -28,6 +31,9 @@ def route(handler,method,path):
             handler.respond(store.excel(filters),mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');return
         else:raise ValueError('Consulta de Inventario TI inexistente.')
     elif method=='POST':
+        if endpoint=='peripheral-approve':
+            from peripheral_review import decide
+            handler.respond(decide(store,handler.body_json(1024*1024),handler.principal['email']));return
         if endpoint=='qr-blank':
             from ti_qr import blank_labels
             handler.respond(blank_labels(store,handler.body_json()));return

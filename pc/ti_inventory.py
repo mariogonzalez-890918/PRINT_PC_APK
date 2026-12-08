@@ -55,6 +55,7 @@ class Inventory:
         self.service=service
         with self.db() as db:
             db.executescript('''
+            CREATE TABLE IF NOT EXISTS ti_peripheral_review(source TEXT PRIMARY KEY,device TEXT NOT NULL,payload TEXT NOT NULL,received REAL NOT NULL,decision TEXT NOT NULL DEFAULT 'pending',actor TEXT NOT NULL DEFAULT '',decided_at TEXT NOT NULL DEFAULT '');
             CREATE TABLE IF NOT EXISTS ti_categories(id INTEGER PRIMARY KEY,code TEXT NOT NULL UNIQUE,name TEXT NOT NULL,name_key TEXT NOT NULL UNIQUE);
             CREATE TABLE IF NOT EXISTS ti_types(id INTEGER PRIMARY KEY,category_id INTEGER NOT NULL REFERENCES ti_categories(id),code TEXT NOT NULL,name TEXT NOT NULL,name_key TEXT NOT NULL,UNIQUE(category_id,code),UNIQUE(category_id,name_key));
             CREATE TABLE IF NOT EXISTS ti_brands(id INTEGER PRIMARY KEY,name TEXT NOT NULL,name_key TEXT NOT NULL UNIQUE);
@@ -216,8 +217,8 @@ class Inventory:
                 self.event(db,ident,'Alta','Registro de unidad',actor,{},self.row(db,ident));ids.append(ident)
         return {'ids':ids}
 
-    def edit(self,b,actor):
-        with self.db() as db:
+    def edit(self,b,actor,db=None):
+        with (self.db() if db is None else nullcontext(db)) as db:
             old=self.row(db,b.get('id'));self.version(old,b)
             values=self.fields(db,{**{key:old[key] for key,_,_ in FIELDS},**b})
             if old['state']=='Baja':raise ValueError('Un artículo dado de baja conserva su historial y no admite cambios.')
@@ -337,9 +338,10 @@ class Inventory:
             sheet.append([re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]','',v)[:32767] if isinstance(v,str) else v for v in values])
             for cell in sheet[sheet.max_row]:
                 if isinstance(cell.value,str):cell.data_type='s'
-        columns=[('sku','SKU'),('patrimonial_id','ID patrimonial'),('category','Categoría'),('equipment_type','Tipo de equipo'),('kind','Clasificación'),('brand','Marca'),('model','Modelo'),('serial_number','Número de serie'),('description','Nombre del equipo'),('specifications','Notas técnicas'),('cpu', 'CPU'),('ram_type', 'Tipo RAM'),('disk_type', 'Tipo disco'),('disk_connection', 'Conexión disco'),('os_name', 'Sistema'),('os_version', 'Versión SO'),('antivirus', 'Antivirus'),('office_type', 'Office'),('office_version', 'Versión Office'),('ram_gb', 'RAM GB'),('storage_gb', 'Almacenamiento GB'),('connection','Conexión'),('purchase_date','Compra'),('branch','Sucursal'),('area','Área'),('location','Ubicación'),('responsible','Responsable'),('state','Estado'),('next_review','Próxima revisión'),('retired_at','Baja UTC')]
+        columns=[('sku','SKU'),('patrimonial_id','ID patrimonial'),('category','Categoría'),('equipment_type','Tipo de equipo'),('kind','Clasificación'),('brand','Marca'),('model','Modelo'),('serial_number','Número de serie'),('description','Nombre del equipo'),('specifications','Notas técnicas'),('cpu', 'CPU'),('ram_type', 'Tipo RAM'),('disk_type', 'Tipo disco'),('disk_connection', 'Conexión disco'),('os_name', 'Sistema'),('os_version', 'Versión SO'),('antivirus', 'Antivirus'),('office_type', 'Office'),('office_version', 'Versión Office'),('ram_gb', 'RAM GB'),('storage_gb', 'Almacenamiento GB'),('connection','Conexión'),('purchase_date','Compra'),('branch','Sucursal'),('area','Área'),('location','Ubicación'),('responsible','Responsable'),('state','Estado'),('next_review','Próxima revisión'),('retired_at','Baja UTC'),('id','ID interno (no modificar)'),('version','Versión (no modificar)')]
         append(ws,[label for _,label in columns])
         for row in rows:row['cost']=row['cost_cents']/100;append(ws,[row.get(key,'') for key,_ in columns])
+        ws.column_dimensions['AE'].hidden=True;ws.column_dimensions['AF'].hidden=True
         maintenance=wb.create_sheet('Mantenimientos');append(maintenance,['SKU','ID patrimonial','Tipo','Fecha','Servicio','Próxima revisión','Registrado por'])
         for r in services:append(maintenance,[r['sku'],r['patrimonial_id'],r['kind'],r['service_date'],r['description'],r['next_review'],r['actor']])
         history=wb.create_sheet('Movimientos');append(history,['SKU','Acción','Motivo','Administrador','Fecha UTC','Antes','Después'])

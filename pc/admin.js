@@ -154,3 +154,5 @@ organizeSections();setupBranches();
 
 $('saveServiceUrl').onclick=safely(async()=>{await api('admin/service-url',{url:$('serviceUrl').value});message('Direcciones guardadas. Los códigos nuevos incluyen LAN, ZeroTier y Radmin; los clientes actualizados reciben la lista al conectarse y utilizan la dirección disponible.');});
 $('detectServiceUrls').onclick=safely(async()=>{const data=await api('admin/network-addresses');$('serviceUrl').value=data.urls.join('\n');message('Direcciones detectadas en el servidor. Revisa la lista y pulsa Guardar direcciones LAN / VPN.');});
+
+$('sendInventory').onclick=safely(async()=>{const data=await api('admin/ti/audits');let sent=0,failed=[];for(const d of data.devices.filter(d=>d.enabled)){try{await api('admin/inventory/request',{device:d.id});sent++;}catch(e){failed.push(d.name+': '+e.message);}}message('Inventario solicitado a '+sent+' equipos. Mantén sus agentes abiertos. Revisa y aprueba los periféricos en Inventario de TI → Auditorías y respaldo.'+(failed.length?' Errores: '+failed.join('; '):''));});

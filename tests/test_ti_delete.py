@@ -22,7 +22,7 @@ class DeleteTest(unittest.TestCase):
         self.assertEqual(self.store.listing({})['total'],1)
     def test_deleted_detected_peripheral_does_not_reappear_after_audit_or_restart(self):
         pc=self.service.register_pc('PC',[]);report={'platform':'Windows','summary':{'os':'Windows'},'components':[],'peripherals':[{'kind':'Mouse','name':'Mouse','hardware_id':'HID/test'}]}
-        self.service.save_inventory(pc['id'],report);items=self.store.listing({})['items'];child=next(a for a in items if a['type_code']=='MOU')
+        self.service.save_inventory(pc['id'],report);from peripheral_review import listing,decide;pending=listing(self.store)['items'];decide(self.store,{'decision':'approved','items':[{'source':r['source'],'fingerprint':r['fingerprint']} for r in pending if r['decision']=='pending']},self.actor);items=self.store.listing({})['items'];child=next(a for a in items if a['type_code']=='MOU')
         delete(self.store,{'ids':[child['id']],'confirm':True},self.actor);self.service.save_inventory(pc['id'],report);self.assertEqual(self.store.listing({})['total'],1)
         self.assertEqual(Service(self.temp.name).ti.listing({})['total'],1)
         parent=self.store.listing({})['items'][0];delete(self.store,{'ids':[parent['id']],'confirm':True},self.actor);self.service.save_inventory(pc['id'],report);self.assertEqual(Service(self.temp.name).ti.listing({})['total'],0)

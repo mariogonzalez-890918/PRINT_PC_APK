@@ -1,8 +1,9 @@
-"""Inventory Excel layout and atomic, validated new-unit import (no updates/deletes)."""
+"""Validated new-unit layout and atomic round-trip updates of exported assets."""
 from datetime import date,datetime
 import hashlib
 import io
 import json
+import sqlite3
 import uuid
 import zipfile
 from ti_inventory import norm,identity,now,text
@@ -10,6 +11,7 @@ from ti_technical import FIELDS
 
 COLUMNS=[('category','Categoría'),('equipment_type','Tipo de equipo'),('brand','Marca'),('model','Modelo'),('serial_number','Número de serie'),('patrimonial_id','ID patrimonial'),('description','Nombre del equipo'),('kind','Clasificación'),('connection','Conexión'),('purchase_date','Fecha de compra'),('branch','Sucursal'),('area','Área'),('location','Ubicación'),('responsible','Usuario responsable'),('state','Estado')]+[(key,label) for key,label,_ in FIELDS]+[('specifications','Notas técnicas')]
 MAX_ROWS=2000
+EXPORT_EXTRA={"SKU":"sku","Compra":"purchase_date","Responsable":"responsible","Próxima revisión":"next_review","Baja UTC":"retired_at","ID interno (no modificar)":"id","Versión (no modificar)":"version"}
 
 def template(store):
     from openpyxl import Workbook
@@ -56,6 +58,7 @@ def read_rows(content):
         wb=load_workbook(io.BytesIO(content),read_only=True,data_only=False,keep_links=False)
     except (zipfile.BadZipFile,KeyError,OSError) as e:raise ValueError('No se pudo leer el archivo Excel.') from e
     try:
+        if 'Inventario TI' in wb.sheetnames:return read_export(wb['Inventario TI'])
         if 'Importar' not in wb.sheetnames:raise ValueError('Falta la hoja Importar. Descarga la plantilla.')
         ws=wb['Importar'];
         if not isinstance(ws.max_column,int) or ws.max_column>len(COLUMNS):raise ValueError('La hoja contiene columnas fuera de la plantilla.')
@@ -81,7 +84,9 @@ def read_rows(content):
 def process(store,content,actor,commit=False,expected_hash=''):
     digest=hashlib.sha256(content).hexdigest()
     if commit and expected_hash!=digest:raise ValueError('El archivo cambió después de validarlo. Valida otra vez.')
-    rows=read_rows(content);errors=[];prepared=[];serials=set();tags=set();additions=set()
+    rows=read_rows(content)
+    if rows[0][1].get('_export'):return process_export(store,rows,actor,commit,digest)
+    errors=[];prepared=[];serials=set();tags=set();additions=set()
     with store.db() as db:
         db.execute('SAVEPOINT import_inventory')
         for line,r in rows:
@@ -127,3 +132,65 @@ def process(store,content,actor,commit=False,expected_hash=''):
             ident=str(uuid.uuid4());values.update(id=ident,created_at=now(),updated_at=now())
             db.execute('INSERT INTO ti_assets('+','.join(values)+') VALUES('+','.join('?' for _ in values)+')',tuple(values.values()));db.execute('INSERT INTO ti_sku_aliases VALUES(?,?)',(values['sku'],ident));store.event(db,ident,'Importación Excel',f'Fila {line}, lote {digest[:12]}',actor,{},store.row(db,ident))
         db.execute('RELEASE import_inventory');result['imported']=len(prepared);return result
+
+
+def read_export(ws):
+    if ws.max_row>MAX_ROWS+1:raise ValueError('Importa hasta 2,000 unidades por lote; exporta usando filtros.')
+    mapping={label:key for key,label in COLUMNS};mapping.update(EXPORT_EXTRA)
+    headers=list(next(ws.iter_rows(min_row=1,max_row=1,values_only=True)))
+    if len(headers)!=len(set(headers)) or any(h not in mapping for h in headers):raise ValueError('Encabezados del inventario modificados o desconocidos.')
+    required={key for key,_ in COLUMNS}|{'sku','id','version','next_review','retired_at'}
+    keys=[mapping[h] for h in headers]
+    if not required.issubset(keys):raise ValueError('Exporta nuevamente el inventario para obtener sus identificadores y versión.')
+    result=[]
+    for line,cells in enumerate(ws.iter_rows(min_row=2,max_col=len(keys)),2):
+        if not any(c.value is not None and str(c.value).strip() for c in cells):continue
+        row={'_export':True}
+        for key,cell in zip(keys,cells):
+            if cell.data_type=='f':raise ValueError(f'Fila {line}: no se admiten fórmulas.')
+            value=cell.value
+            if key in ('serial_number','patrimonial_id','sku','id') and value is not None and not isinstance(value,str):raise ValueError(f'Fila {line}: los identificadores deben ser texto.')
+            if isinstance(value,(date,datetime)):value=value.isoformat()[:10]
+            row[key]='' if value is None else str(value).strip()
+        result.append((line,row))
+    if not result:raise ValueError('No hay unidades en Inventario TI.')
+    return result
+
+
+def process_export(store,rows,actor,commit,digest):
+    errors=[];seen=set();updated=0;unchanged=0
+    with store.db() as db:
+        db.execute('SAVEPOINT excel_update')
+        for line,r in rows:
+            try:
+                old=store.row(db,r['id'])
+                if old['id'] in seen:raise ValueError('Equipo repetido en el archivo.')
+                seen.add(old['id']);store.version(old,r)
+                if r['sku']!=old['sku']:raise ValueError('No modifiques el SKU: identifica el equipo original.')
+                for key in ('next_review','retired_at'):
+                    if key in r and r[key]!=str(old.get(key) or ''):raise ValueError('Las bajas y revisiones se gestionan desde su historial, no desde Excel.')
+                b=dict(old,cost=str(old['cost_cents']/100),reason='Actualización desde Excel, fila '+str(line)+', lote '+digest[:12])
+                for key,_ in COLUMNS:
+                    if key in r:b[key]=r[key]
+                cat=db.execute('SELECT id FROM ti_categories WHERE name_key=?',(norm(r['category']),)).fetchone()
+                if not cat:raise ValueError('Categoría inexistente.')
+                typ=db.execute('SELECT id FROM ti_types WHERE category_id=? AND name_key=?',(cat[0],norm(r['equipment_type']))).fetchone()
+                if not typ:raise ValueError('Tipo inexistente dentro de la categoría.')
+                # Keep the existing SKU and QR; reclassification stays an explicit console action.
+                if (cat[0],typ[0])!=(old['category_id'],old['type_id']):raise ValueError('Reclasifica categoría/tipo desde Ver / gestionar para conservar su historial de SKU.')
+                brand=db.execute('SELECT id FROM ti_brands WHERE name_key=?',(norm(r['brand']),)).fetchone()
+                if not brand:raise ValueError('Agrega primero la marca al catálogo desde la consola.')
+                model=db.execute('SELECT id FROM ti_models WHERE brand_id=? AND name_key=?',(brand[0],norm(r['model']))).fetchone()
+                if not model:raise ValueError('Agrega primero el modelo al catálogo desde la consola.')
+                branch=db.execute('SELECT id FROM ti_branches WHERE name_key=?',(norm(r.get('branch','')),)).fetchone()
+                if r.get('branch') and not branch:raise ValueError('Sucursal inexistente: agrégala al catálogo.')
+                b.update(category_id=cat[0],type_id=typ[0],brand_id=brand[0],model_id=model[0],branch_id=branch[0] if branch else None)
+                values=store.fields(db,b);values.update(store.unit(b))
+                if all(old.get(k)==v for k,v in values.items()):unchanged+=1;continue
+                store.edit(b,actor,db=db);updated+=1
+            except (ValueError,TypeError,sqlite3.IntegrityError) as e:
+                if len(errors)<100:errors.append({'row':line,'error':str(e) if not isinstance(e,sqlite3.IntegrityError) else 'Serie o ID patrimonial duplicado.'})
+        result=dict(sha256=digest,valid=not errors,count=len(rows),new_catalogs=[],errors=errors,preview=[],imported=updated if commit and not errors else 0,updated=updated,unchanged=unchanged,mode='update')
+        if errors or not commit:db.execute('ROLLBACK TO excel_update')
+        db.execute('RELEASE excel_update')
+        return result

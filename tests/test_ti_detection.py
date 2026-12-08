@@ -6,7 +6,7 @@ from hub import Service
 class DetectionTest(unittest.TestCase):
     setUp=fixtures.TIInventoryTest.setUp
     def prepare(self):
-        pc=self.service.register_pc('PC autorización',[]);report={'platform':'Windows','summary':{'os':'Windows'},'components':[],'peripherals':[{'kind':'Mouse','name':'Mouse prueba','hardware_id':'HID/authorization'},{'kind':'Teclado','name':'Teclado prueba','hardware_id':'HID/keyboard'}]};self.service.save_inventory(pc['id'],report)
+        pc=self.service.register_pc('PC autorización',[]);report={'platform':'Windows','summary':{'os':'Windows'},'components':[],'peripherals':[{'kind':'Mouse','name':'Mouse prueba','hardware_id':'HID/authorization'},{'kind':'Teclado','name':'Teclado prueba','hardware_id':'HID/keyboard'}]};self.service.save_inventory(pc['id'],report);from peripheral_review import listing,decide;pending=listing(self.store)['items'];decide(self.store,{'decision':'approved','items':[{'source':r['source'],'fingerprint':r['fingerprint']} for r in pending if r['decision']=='pending']},self.actor)
         child=next(a for a in self.store.listing({})['items'] if a['type_code']=='MOU');return pc,report,child
     def test_only_explicit_authorization_recreates_with_new_identity(self):
         pc,report,child=self.prepare();delete(self.store,dict(ids=[child['id']],confirm=True),self.actor);self.service.save_inventory(pc['id'],report)
