@@ -69,6 +69,7 @@ public class MainActivity extends Activity {
         root.addView(text("PRINTER-TAB",28,INK,true));
         root.addView(text("Tus PCs. Tus impresoras.",14,GRAY,false));
         notice=text("",14,INK,false);notice.setPadding(0,dp(12),0,dp(12));notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);root.addView(notice);
+        button(root,"Leer QR de inventario",()->startActivity(new Intent(this,QrReaderActivity.class)));
         ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);scroll.addView(content);
         TextView credits=text("Aplicaciones gestionadas, desarrolladas y administradas por Área de TI GMP · sistemas@grupomipan.com",12,GRAY,false);credits.setPadding(0,dp(10),0,0);android.text.util.Linkify.addLinks(credits,android.text.util.Linkify.EMAIL_ADDRESSES);root.addView(credits);

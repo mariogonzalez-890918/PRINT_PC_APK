@@ -1,4 +1,4 @@
-param([switch]$WindowsOnly,[ValidateSet('x64','x86')][string]$Architecture='x64')
+param([switch]$WindowsOnly,[switch]$AndroidOnly,[ValidateSet('x64','x86')][string]$Architecture='x64')
 $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $cacheRoot = Join-Path $projectRoot '.build'
@@ -19,12 +19,17 @@ $distRoot = Join-Path $projectRoot 'dist'
 $androidBuild = Join-Path $cacheRoot 'apk'
 New-Item -ItemType Directory -Force -Path $distRoot,$androidBuild,(Join-Path $androidBuild 'classes'),(Join-Path $androidBuild 'dex') | Out-Null
 if (!$WindowsOnly) {
+$zxingJar=Join-Path $projectRoot 'vendor\zxing\core-3.5.3.jar'
+$zxingHash=(Get-Content -LiteralPath (Join-Path $projectRoot 'vendor\zxing\SHA256SUMS.txt')).Split(' ')[0]
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $zxingJar).Hash -ne $zxingHash) {throw 'Dependencia ZXing no verificada.'}
+New-Item -ItemType Directory -Force -Path "$androidBuild\assets" | Out-Null
+Copy-Item -LiteralPath "$projectRoot\vendor\zxing\LICENSE" -Destination "$androidBuild\assets\ZXing-LICENSE.txt" -Force
 Run-Checked "$buildTools\aapt2.exe" @('compile','--dir',"$projectRoot\android\res",'-o',"$androidBuild\resources.zip")
-Run-Checked "$buildTools\aapt2.exe" @('link','-o',"$androidBuild\unsigned.apk",'-I',$androidJar,'--manifest',"$projectRoot\android\AndroidManifest.xml",'--version-code','11','--version-name','0.6.3',"$androidBuild\resources.zip")
+Run-Checked "$buildTools\aapt2.exe" @('link','-o',"$androidBuild\unsigned.apk",'-I',$androidJar,'-A',"$androidBuild\assets",'--manifest',"$projectRoot\android\AndroidManifest.xml",'--version-code','12','--version-name','0.6.4',"$androidBuild\resources.zip")
 $javaSources = @(Get-ChildItem -LiteralPath "$projectRoot\android\src" -Filter *.java -Recurse | ForEach-Object { $_.FullName })
-Run-Checked "$jdkRoot\bin\javac.exe" (@('-encoding','UTF-8','--release','8','-classpath',$androidJar,'-d',"$androidBuild\classes") + $javaSources)
+Run-Checked "$jdkRoot\bin\javac.exe" (@('-encoding','UTF-8','--release','8','-classpath',"$androidJar;$zxingJar",'-d',"$androidBuild\classes") + $javaSources)
 Run-Checked "$jdkRoot\bin\jar.exe" @('cf',"$androidBuild\classes.jar",'-C',"$androidBuild\classes",'.')
-Run-Checked "$buildTools\d8.bat" @('--min-api','26','--lib',$androidJar,'--output',"$androidBuild\dex","$androidBuild\classes.jar")
+Run-Checked "$buildTools\d8.bat" @('--min-api','26','--lib',$androidJar,'--output',"$androidBuild\dex","$androidBuild\classes.jar",$zxingJar)
 Run-Checked "$jdkRoot\bin\jar.exe" @('uf',"$androidBuild\unsigned.apk",'-C',"$androidBuild\dex",'classes.dex')
 Run-Checked "$buildTools\zipalign.exe" @('-f','4',"$androidBuild\unsigned.apk","$androidBuild\aligned.apk")
 # The signing key stays local and is never placed in an installer or source archive.
@@ -33,16 +38,14 @@ New-Item -ItemType Directory -Force -Path $keyRoot | Out-Null
 $keyFile = Join-Path $keyRoot 'android.jks'
 $passwordFile = Join-Path $keyRoot 'password.txt'
 if (!(Test-Path -LiteralPath $keyFile)) {
-    $random = New-Object byte[] 32
-    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($random)
-    [Convert]::ToBase64String($random) | Set-Content -LiteralPath $passwordFile -Encoding ascii -NoNewline
-    Run-Checked "$jdkRoot\bin\keytool.exe" @('-genkeypair','-keystore',$keyFile,'-storepass:file',$passwordFile,'-keypass:file',$passwordFile,'-alias','jadprint','-keyalg','RSA','-keysize','3072','-validity','10000','-dname','CN=JAD Print Local, O=JAD, C=MX')
+    throw 'Falta la clave original de firma. No se generará una clave distinta para esta actualización.'
 }
-Run-Checked "$buildTools\apksigner.bat" @('sign','--ks',$keyFile,'--ks-key-alias','jadprint','--ks-pass',"file:$passwordFile",'--out',"$distRoot\PRINTER-TAB-Android-0.6.3.apk","$androidBuild\aligned.apk")
-Run-Checked "$buildTools\apksigner.bat" @('verify','--verbose',"$distRoot\PRINTER-TAB-Android-0.6.3.apk")
-Run-Checked "$buildTools\aapt2.exe" @('dump','badging',"$distRoot\PRINTER-TAB-Android-0.6.3.apk")
+Run-Checked "$buildTools\apksigner.bat" @('sign','--ks',$keyFile,'--ks-key-alias','jadprint','--ks-pass',"file:$passwordFile",'--out',"$distRoot\PRINTER-TAB-Android-0.6.4.apk","$androidBuild\aligned.apk")
+Run-Checked "$buildTools\apksigner.bat" @('verify','--verbose',"$distRoot\PRINTER-TAB-Android-0.6.4.apk")
+Run-Checked "$buildTools\aapt2.exe" @('dump','badging',"$distRoot\PRINTER-TAB-Android-0.6.4.apk")
 
 }
+if ($AndroidOnly) { exit 0 }
 
 if ($Architecture -eq 'x86') {
     $runtimeSource=Join-Path $cacheRoot 'python-x86'
@@ -71,4 +74,4 @@ Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo
 Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture","/out:$packageRoot\UpdateApply.exe","$projectRoot\tools\UpdateApply.cs")
 Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture",'/reference:System.Windows.Forms.dll',"/out:$packageRoot\RecoveryApply.exe","$projectRoot\tools\RecoveryApply.cs")
 Run-Checked "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" @('/Q',"/DTargetArch=$Architecture","$projectRoot\tools\installer.iss")
-Get-FileHash -Algorithm SHA256 -LiteralPath "$distRoot\PRINTER-TAB-Android-0.6.3.apk","$distRoot\$installerName.exe" | Format-List
+Get-FileHash -Algorithm SHA256 -LiteralPath "$distRoot\PRINTER-TAB-Android-0.6.4.apk","$distRoot\$installerName.exe" | Format-List
