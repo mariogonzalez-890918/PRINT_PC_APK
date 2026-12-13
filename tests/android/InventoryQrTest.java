@@ -38,8 +38,16 @@ public class InventoryQrTest {
             BitMatrix qr=new MultiFormatWriter().encode(link,BarcodeFormat.QR_CODE,420,420);int[] pixels=new int[420*420];for(int y=0;y<420;y++)for(int x=0;x<420;x++)pixels[y*420+x]=qr.get(x,y)?0xff000000:0xffffffff;
             check(link.equals(QrImageDecoder.decode(pixels,420,420)),"Printed QR decoded");
             int[] rotated=new int[pixels.length];for(int y=0;y<420;y++)for(int x=0;x<420;x++)rotated[x*420+419-y]=pixels[y*420+x];check(link.equals(QrImageDecoder.decode(rotated,420,420)),"Rotated QR decoded");
+            byte[] frame=new byte[640*480*3/2];Arrays.fill(frame,(byte)235);
+            for(int y=0;y<420;y++)for(int x=0;x<420;x++)frame[(y+30)*640+x+110]=(byte)(qr.get(x,y)?16:235);
+            check(link.equals(QrImageDecoder.decodeFrame(frame,640,480)),"Live NV21 preview decoded without bitmap or photo");
+            byte[] portrait=new byte[frame.length];Arrays.fill(portrait,(byte)235);for(int y=0;y<480;y++)for(int x=0;x<640;x++)portrait[x*480+479-y]=frame[y*640+x];
+            check(link.equals(QrImageDecoder.decodeFrame(portrait,480,640)),"Portrait NV21 preview decoded");
+            for(int i=0;i<640*480;i++)frame[i]=(byte)(255-(frame[i]&255));check(link.equals(QrImageDecoder.decodeFrame(frame,640,480)),"Inverted preview decoded");
+            Arrays.fill(frame,(byte)235);try{QrImageDecoder.decodeFrame(frame,640,480);throw new AssertionError("Blank preview accepted");}catch(IOException expected){}
+            try{QrImageDecoder.decodeFrame(new byte[4],640,480);throw new AssertionError("Truncated preview accepted");}catch(IOException expected){}
             Arrays.fill(pixels,0xffffffff);try{QrImageDecoder.decode(pixels,420,420);throw new AssertionError("Blank image accepted");}catch(IOException expected){}
-            System.out.println("OK: LAN, ZeroTier, Radmin, no credentials/redirects, UUID/token, deadline, cancellation, URL validation, QR image/rotation/blank.");
+            System.out.println("OK: LAN, ZeroTier, Radmin, no credentials/redirects, UUID/token, deadline, cancellation, URL validation, QR image/rotation/blank, live NV21 landscape/portrait/inverted/blank/truncated.");
         }finally{lan.stop(0);zero.stop(0);radmin.stop(0);}
     }
 }

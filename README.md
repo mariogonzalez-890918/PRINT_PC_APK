@@ -1,10 +1,10 @@
 # PRINTER-TAB
 
-**APK Android 0.6.4:** [Descargar actualización](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/download/android-v0.6.4/PRINTER-TAB-Android-0.6.4.apk). Servidor y clientes Windows estables: [0.9.5](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/tag/v0.9.5).
+**APK Android 0.6.5:** [Descargar actualización](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/download/android-v0.6.5/PRINTER-TAB-Android-0.6.5.apk). Servidor y clientes Windows estables: [0.9.5](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/tag/v0.9.5).
 
 ### Leer etiquetas existentes desde la APK
 
-Instala 0.6.4 sobre la APK anterior, sin desinstalar. Abre **Leer QR de inventario** y toma una foto del QR, elige una imagen o pega su enlace. También puedes compartir el enlace como texto con **PRINTER-TAB · Leer QR por VPN**. La APK comprueba las rutas antes de abrir la ficha pública en el navegador, sin pedir acceso a la consola:
+Instala 0.6.5 sobre la APK anterior, sin desinstalar. Abre **Leer QR de inventario** y apunta la cámara al QR: se detecta automáticamente, sin pulsar un disparador ni guardar fotos. También puedes elegir una imagen o pegar su enlace. También puedes compartir el enlace como texto con **PRINTER-TAB · Leer QR por VPN**. La APK comprueba las rutas antes de abrir la ficha pública en el navegador, sin pedir acceso a la consola:
 
 1. LAN: `http://192.178.0.220:8765`.
 2. ZeroTier: `http://10.82.173.226:8765`.
@@ -12,9 +12,9 @@ Instala 0.6.4 sobre la APK anterior, sin desinstalar. Abre **Leer QR de inventar
 
 Mantiene LAN si responde. Cada intento dura hasta 5 segundos; las direcciones se pueden editar dentro del lector. La VPN correspondiente debe estar conectada y permitir llegar al servidor. No modifica enlaces, identificadores, asignaciones ni estados de los QR ya impresos. La comprobación usa el endpoint público de servidor **0.9.4 o posterior**; comprueba el token QR y la identidad del servidor cuando la APK está vinculada. No envía credenciales de la cuenta al leer la etiqueta. Al abrir la ficha usa la ruta comprobada y desactiva el cambio automático web para esa visita.
 
-La cámara se utiliza mediante la aplicación de cámara del móvil para tomar una foto; no es un escáner continuo. La lectura funciona sin servicios de Google. Abrir la cámara normal del teléfono y entrar directamente al enlace `.220` sigue dependiendo de que esa dirección sea accesible: usa el lector de PRINTER-TAB para probar las alternativas antes de abrir el navegador.
+El lector abre la cámara dentro de PRINTER-TAB y analiza la vista previa en vivo, sin guardar ni enviar fotografías. Solicita permiso de cámara al usarlo e incluye linterna cuando el dispositivo la admite. Al detectar una etiqueta válida detiene la cámara y comprueba las rutas antes de abrir la ficha. La lectura funciona sin servicios de Google. Abrir la cámara normal del teléfono y entrar directamente al enlace `.220` sigue dependiendo de que esa dirección sea accesible: usa el lector de PRINTER-TAB para probar las alternativas antes de abrir el navegador.
 
-Compilación: `tools/build.ps1 -AndroidOnly`, con la clave de firma original fuera del repositorio. Pruebas aisladas: `tools/test_android_qr.ps1` y `tools/test_android_routing.ps1`. Se verifican imágenes QR, rutas, identidad, límite de tiempo y firma; la cámara y las VPN reales requieren validación en un teléfono.
+Compilación: `tools/build.ps1 -AndroidOnly`, con la clave de firma original fuera del repositorio. Pruebas aisladas: `tools/test_android_qr.ps1` y `tools/test_android_routing.ps1`. Se verifican imágenes QR y fotogramas NV21 (horizontal, vertical e invertido), rutas, identidad, límite de tiempo y firma; la cámara y las VPN reales requieren validación en un teléfono.
 
 Aplicaciones gestionadas, desarrolladas y administradas por **Área de TI GMP · [sistemas@grupomipan.com](mailto:sistemas@grupomipan.com)**.
 
@@ -26,7 +26,7 @@ Los archivos están en [Releases](https://github.com/mariogonzalez-890918/PRINT_
 
 - **PRINTER-TAB-Instalador-0.6.3-x86.exe**: Windows 10 de 32 bits (también puede ejecutarse en Windows x64). Incluye panel, Python, Pillow y motor PDF de 32 bits.
 - **PRINTER-TAB-Instalador-0.6.3.exe**: Windows x64. Incluye Python, las librerías, panel gráfico, icono y motor de impresión. No requiere instalar Python o Docker por separado. Se instala en las PCs cliente y, si se utiliza una PC Windows como servidor, en ella también.
-- **PRINTER-TAB-Android-0.6.4.apk**: Android 8 o posterior para tablets y celulares. Se instala encima de la APK anterior con la misma firma y el paquete `com.jad.print` para conservar la vinculación.
+- **PRINTER-TAB-Android-0.6.5.apk**: Android 8 o posterior para tablets y celulares. Se instala encima de la APK anterior con la misma firma y el paquete `com.jad.print` para conservar la vinculación.
 
 El instalador Windows todavía no tiene certificado de firma de editor. La APK está firmada para instalación directa, fuera de Play Store. La versión es inicial y requiere validar la impresión física en los modelos concretos de impresora.
 
