@@ -1,0 +1,36 @@
+{
+  "repository": "mariogonzalez-890918/PRINT_PC_APK",
+  "tag_name": "v0.9.5",
+  "draft": false,
+  "prerelease": false,
+  "assets": [
+    {
+      "name": "PRINTER-TAB-Instalador-0.9.5.exe",
+      "state": "uploaded",
+      "browser_download_url": "https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/download/v0.9.5/PRINTER-TAB-Instalador-0.9.5.exe",
+      "size": 26615032,
+      "digest": "sha256:0e70edab92febcd7361034eaf16651cecdd19f55b8f64ce0688ac0163f06d70a"
+    },
+    {
+      "name": "PRINTER-TAB-Instalador-0.9.5-x86.exe",
+      "state": "uploaded",
+      "browser_download_url": "https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/download/v0.9.5/PRINTER-TAB-Instalador-0.9.5-x86.exe",
+      "size": 21767450,
+      "digest": "sha256:13a468c8f84492e78b2e60158c48d03d554dc0a53510a18115cf83fde42a2791"
+    },
+    {
+      "name": "PRINTER-TAB-Instalador-0.9.5-XP-x86.exe",
+      "state": "uploaded",
+      "browser_download_url": "https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/download/v0.9.5/PRINTER-TAB-Instalador-0.9.5-XP-x86.exe",
+      "size": 2829581,
+      "digest": "sha256:40332190338311e84b2c396a3e04571ef22e77002ebcd15dfeba0c51f3d55968"
+    },
+    {
+      "name": "PRINTER-TAB-Instalador-0.9.5-Windows7-x86.exe",
+      "state": "uploaded",
+      "browser_download_url": "https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/download/v0.9.5/PRINTER-TAB-Instalador-0.9.5-Windows7-x86.exe",
+      "size": 7894465,
+      "digest": "sha256:4315811bb0da70a2bee228971a2f517e0aa3b3fdde6e71bb598000ea0f29ed9a"
+    }
+  ]
+}

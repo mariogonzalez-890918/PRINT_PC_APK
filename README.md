@@ -449,3 +449,16 @@ La restauración reemplaza el inventario por el respaldo; guarda antes una copia
 Los códigos QR actuales se conservan con sus direcciones; si su activo ya no existe en el inventario restaurado, quedan suspendidos y sin asignar. Los QR que solo estaban en el respaldo se recuperan con sus datos originales. Después vuelve a iniciar sesión con la contraseña actual. El botón **Descargar respaldo previo a la última restauración** recupera la copia automática previa. Este ZIP restaura datos del servidor y es distinto de Versión anterior, que recupera archivos del programa.
 
 Se refuerza además la lectura Unicode de LOCALAPPDATA y la recuperación conservadora de rutas con acentos mal codificados: solo se corrigen si coinciden con la carpeta que Windows identifica para el usuario actual. No se cambia una carpeta de datos existente por otra silenciosamente. Si hay una denegación real de permisos, no se evita ni se ejecuta como otro usuario. La vinculación comprueba que pueda guardar localmente antes de contactar al servidor.
+
+
+## Rutas para QR existentes y selección manual · 0.9.5
+
+En Etiquetas QR, **Habilitar rutas alternativas** y **Aplicar también a QR ya existentes** permiten que los códigos ya impresos usen la política de rutas al abrir su ficha, sin cambiar su URL, patrón, estado o asignación. La opción de existentes queda marcada de forma predeterminada; una configuración de rutas habilitada de 0.9.4 sin esa marca explícita también se aplica a los anteriores al actualizar.
+
+Según lo solicitado, el orden de los QR existentes es **LAN → ZeroTier → Radmin**; para los generados después de guardar la configuración es **LAN → Radmin → ZeroTier**. Hay hasta cinco segundos por intento. Si LAN responde y confirma la identidad/token del servidor, se conserva: que siga apareciendo 192.178.0.220 no es un fallo en ese caso. Guardar otra configuración considera existentes a los códigos que ya se habían generado.
+
+Los enlaces manuales llevan `?ruta=manual`: al elegir ZeroTier o Radmin se mantiene esa ruta y no se vuelve automáticamente a LAN. El enlace impreso no se modifica ni necesita reimpresión. Al desmarcar aplicar a existentes, los anteriores conservan la configuración que tenían al generarse. La primera dirección del papel tiene que cargar para ejecutar el script: sin página puente no se resuelve un primer enlace totalmente inaccesible. También siguen aplicando los bloqueos del navegador sobre HTTP/HTTPS o redes privadas.
+
+Actualiza el servidor a 0.9.5, recarga la consola, verifica ambas marcas y guarda. Recarga la ficha del QR para que lea la versión nueva. Se mantienen la importación/restauración de respaldos y la recuperación de versión de 0.9.4.
+
+La ficha abierta vuelve a comprobar la conexión cada cinco segundos mientras está visible, al recuperar conexión y al volver a la pestaña. Esto permite cambiar a VPN si LAN cae después de cargar. La elección manual desactiva ese cambio automático en esa visita. Sigue sin cubrir una primera URL inaccesible ni evitar los bloqueos de red del navegador.
