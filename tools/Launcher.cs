@@ -29,7 +29,7 @@ class Launcher {
         try {
             string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"JADPrint","diagnostics");Directory.CreateDirectory(folder);
             path=Path.Combine(folder,"inicio-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Process.GetCurrentProcess().Id+".txt");
-            File.WriteAllText(path,"PRINTER-TAB 0.9.3 · Error de arranque\r\nWindows: "+Environment.OSVersion+"\r\nProceso de 64 bits: "+Environment.Is64BitProcess+"\r\nCLR: "+Environment.Version+"\r\n"+detail,Encoding.UTF8);
+            File.WriteAllText(path,"PRINTER-TAB 0.9.4 · Error de arranque\r\nWindows: "+Environment.OSVersion+"\r\nProceso de 64 bits: "+Environment.Is64BitProcess+"\r\nCLR: "+Environment.Version+"\r\n"+detail,Encoding.UTF8);
         } catch { path="No se pudo guardar el reporte."; }
         try { MessageBoxW(IntPtr.Zero,"No se pudo abrir PRINTER-TAB.\r\n\r\n"+error.GetType().Name+": "+error.Message+"\r\n\r\nReporte: "+path,"PRINTER-TAB · Error de arranque",0x10); } catch { }
     }
@@ -127,7 +127,7 @@ class PrintPanel : Form {
         var tools=new FlowLayoutPanel {Dock=DockStyle.Fill};
         Button(tools,"Logo / icono / contraseña",()=>OpenConsole("#branding"),240);
         Button(tools,"Minimizar a bandeja",()=>{Hide();tray.Visible=true;},200);
-        Button(tools,"Salir",()=>ExitPanel(),100);layout.Controls.Add(tools,0,5);
+        Button(tools,"Versión anterior",()=>RollbackVersion(),160);Button(tools,"Salir",()=>ExitPanel(),100);layout.Controls.Add(tools,0,5);
         layout.RowStyles[6].Height=70;
         var migration=new FlowLayoutPanel {Dock=DockStyle.Fill,AutoScroll=true,WrapContents=false};Button(migration,"Cambiar servidor / restablecer",()=>ResetLocal(),230);Button(migration,"Respaldo / restaurar / limpiar",()=>BackupTools(),240);Button(migration,"Impresoras en Windows",()=>WindowsQueues(),220);layout.Controls.Add(migration,0,6);
         log.Multiline=true;log.ReadOnly=true;log.ScrollBars=ScrollBars.Vertical;log.Dock=DockStyle.Fill;log.BackColor=Color.White;log.Font=new Font("Consolas",9);layout.Controls.Add(log,0,7);
@@ -149,10 +149,14 @@ class PrintPanel : Form {
     void ShowError(string message){Append(message);MessageBox.Show(this,message,"PRINTER-TAB",MessageBoxButtons.OK,MessageBoxIcon.Information);}
     void Append(string line){if(IsDisposed)return;if(InvokeRequired){BeginInvoke(new Action<string>(Append),line);return;}if(log.TextLength>40000)log.Text=log.Text.Substring(log.TextLength-20000);log.AppendText(DateTime.Now.ToString("HH:mm:ss")+"  "+line+Environment.NewLine);}
     ProcessStartInfo Command(string mode) {
-        return new ProcessStartInfo(Path.Combine(root,"runtime","python.exe"),"-u \""+Path.Combine(root,"pc","main.py")+"\" "+mode+" --headless") {
+        var start=new ProcessStartInfo(Path.Combine(root,"runtime","python.exe"),"-u \""+Path.Combine(root,"pc","main.py")+"\" "+mode+" --headless") {
             WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,
             RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8
         };
+        start.EnvironmentVariables["LOCALAPPDATA"]=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        start.EnvironmentVariables["PYTHONIOENCODING"]="utf-8";
+        start.EnvironmentVariables["PYTHONUTF8"]="1";
+        return start;
     }
     async Task<string> Bridge(string mode,object data=null) {
         return await Task.Run(()=>{using(var p=new Process {StartInfo=Command(mode)}){
@@ -165,6 +169,7 @@ class PrintPanel : Form {
         working=true;
         try {
             var info=json.Deserialize<Dictionary<string,object>>(await Bridge("status"));
+            if(info.ContainsKey("version"))Text="PRINTER-TAB "+Convert.ToString(info["version"])+" · Panel de impresión";
             hubConfigured=(bool)info["hub_configured"];agentConfigured=(bool)info["agent_configured"];
             email=info.ContainsKey("email")?Convert.ToString(info["email"]):"";
             string nextServer=info.ContainsKey("url")?Convert.ToString(info["url"]):"http://localhost:8765";
@@ -362,6 +367,17 @@ class PrintPanel : Form {
         }
     }
     void OpenConsole(string suffix){Process.Start(new ProcessStartInfo(consoleUrl.TrimEnd('/')+"/"+suffix){UseShellExecute=true});}
+    async Task RollbackVersion(){
+        if(Running(hub)||Running(agent))throw new Exception("Detén los servicios y revisa los trabajos pendientes antes de regresar de versión.");
+        string helper=Path.Combine(root,"RecoveryApply.exe");
+        var check=new ProcessStartInfo(helper,"--check \""+root.TrimEnd('\\')+"\""){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
+        string version;
+        using(var process=Process.Start(check)){version=await process.StandardOutput.ReadToEndAsync();string error=await process.StandardError.ReadToEndAsync();process.WaitForExit();if(process.ExitCode!=0)throw new Exception("No hay una versión anterior verificada para esta instalación. "+error);}
+        if(MessageBox.Show(this,"¿Regresar a la versión "+version+"? Se conservarán cuenta, inventario y asignaciones. Se cerrará este panel.","PRINTER-TAB · Recuperación",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
+        if(Running(hub)||Running(agent))throw new Exception("Detén los servicios antes de recuperar la versión anterior.");
+        Process.Start(new ProcessStartInfo(helper,"--recover \""+root.TrimEnd('\\')+"\" "+Process.GetCurrentProcess().Id){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root});
+        exiting=true;updateTimer.Stop();tray.Visible=false;tray.Dispose();Close();
+    }
     async Task CheckManagedUpdate(){
         if(!ready||working||updating||hubConfigured||Running(hub)||!Running(agent)||OwnedForms.Length>0)return;
         updating=true;

@@ -135,7 +135,8 @@ def run(home, interactive=True):
         try:
             previous=json.loads(ready_path.read_text('utf-8'))
             from managed_updates import version
-            if version(VERSION)>=version(previous['version']):ready_path.unlink()
+            if version(VERSION)>=version(previous['version']):
+                atomic_json(home/'last-applied-update.json',previous);ready_path.unlink()
             else:
                 result_path=Path(previous['installer']).parent/'apply-result.json'
                 if result_path.exists():

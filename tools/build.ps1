@@ -48,12 +48,12 @@ if ($Architecture -eq 'x86') {
     $runtimeSource=Join-Path $cacheRoot 'python-x86'
     $sumatraSource=Join-Path $cacheRoot 'sumatra-x86'
     $packageRoot=Join-Path $cacheRoot 'package-x86'
-    $installerName='PRINTER-TAB-Instalador-0.9.3-x86'
+    $installerName='PRINTER-TAB-Instalador-0.9.4-x86'
 } else {
     $runtimeSource=Join-Path $cacheRoot 'python'
     $sumatraSource=Join-Path $cacheRoot 'sumatra'
     $packageRoot=Join-Path $cacheRoot 'package'
-    $installerName='PRINTER-TAB-Instalador-0.9.3'
+    $installerName='PRINTER-TAB-Instalador-0.9.4'
 }
 if (!(Test-Path -LiteralPath (Join-Path $runtimeSource 'python.exe'))) { throw 'Falta el runtime. Para x86 ejecuta tools/prepare_x86.py primero.' }
 New-Item -ItemType Directory -Force -Path $packageRoot,(Join-Path $packageRoot 'runtime'),(Join-Path $packageRoot 'pc'),(Join-Path $packageRoot 'engine') | Out-Null
@@ -69,5 +69,6 @@ Copy-Item -LiteralPath "$projectRoot\vendor\newtonsoft-json\LICENSE.md" -Destina
 Copy-Item -LiteralPath (Join-Path $sumatraSource 'COPYING') -Destination "$packageRoot\engine\COPYING" -Force
 Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture",'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',"/reference:$projectRoot\vendor\newtonsoft-json\Newtonsoft.Json.dll","/win32icon:$projectRoot\pc\app.ico","/out:$packageRoot\PRINTER-TAB.exe","$projectRoot\tools\Launcher.cs","$projectRoot\tools\JsonCodec.cs")
 Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture","/out:$packageRoot\UpdateApply.exe","$projectRoot\tools\UpdateApply.cs")
+Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture",'/reference:System.Windows.Forms.dll',"/out:$packageRoot\RecoveryApply.exe","$projectRoot\tools\RecoveryApply.cs")
 Run-Checked "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" @('/Q',"/DTargetArch=$Architecture","$projectRoot\tools\installer.iss")
 Get-FileHash -Algorithm SHA256 -LiteralPath "$distRoot\PRINTER-TAB-Android-0.6.3.apk","$distRoot\$installerName.exe" | Format-List

@@ -17,7 +17,7 @@ class UpdateApply {
    try{using(var parent=Process.GetProcessById(pid)){if(!parent.WaitForExit(90000))throw new Exception("La aplicación no terminó; no se instaló la actualización.");closed=true;}}catch(ArgumentException){closed=true;}
    if(!Verify(installer,expected))throw new Exception("El instalador fue modificado.");
    var start=new ProcessStartInfo(installer,"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG=\""+Path.Combine(folder,"setup.log")+"\""){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=folder};
-   using(var process=Process.Start(start)){if(!process.WaitForExit(600000))throw new Exception("La instalación sigue pendiente. Revisar setup.log.");code=process.ExitCode;}
+   using(var process=Process.Start(start)){if(!process.WaitForExit(600000)){closed=false;throw new Exception("La instalación sigue pendiente. No se reinicia el programa mientras el instalador sigue trabajando. Revisar setup.log.");}code=process.ExitCode;}
    File.WriteAllText(log,DateTime.UtcNow.ToString("o")+" Código instalador: "+code,Encoding.UTF8);
   }catch(Exception error){File.WriteAllText(log,DateTime.UtcNow.ToString("o")+" "+error.Message,Encoding.UTF8);}
   try{File.WriteAllText(Path.Combine(folder,"apply-result.json"),"{\"exit_code\":"+code+"}",Encoding.UTF8);}catch{}

@@ -23,6 +23,8 @@ def initialize(store):
               CASE WHEN a.id IS NULL OR a.state='Baja' THEN 'suspended' ELSE 'active' END,?
               FROM ti_qr_tokens_old q LEFT JOIN ti_assets a ON a.id=q.asset_id""",(now(),));db.execute('DROP TABLE ti_qr_tokens_old')
         db.execute('CREATE INDEX IF NOT EXISTS ti_qr_asset ON ti_qr_tokens(asset_id)')
+        db.execute("CREATE TABLE IF NOT EXISTS ti_qr_origins(token TEXT PRIMARY KEY REFERENCES ti_qr_tokens(token),base_url TEXT NOT NULL,network_json TEXT NOT NULL DEFAULT '')")
+        if 'network_json' not in {r[1] for r in db.execute('PRAGMA table_info(ti_qr_origins)')}:db.execute("ALTER TABLE ti_qr_origins ADD COLUMN network_json TEXT NOT NULL DEFAULT ''")
         db.execute('''CREATE TABLE IF NOT EXISTS ti_qr_events(id INTEGER PRIMARY KEY,token TEXT NOT NULL,action TEXT NOT NULL,
           from_asset TEXT,to_asset TEXT,actor TEXT NOT NULL,created_at TEXT NOT NULL)''')
         db.execute('''CREATE TABLE IF NOT EXISTS ti_qr_sessions(key TEXT PRIMARY KEY,token TEXT NOT NULL,actor TEXT NOT NULL,

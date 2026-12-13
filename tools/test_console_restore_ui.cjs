@@ -1,0 +1,11 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+ const [url,file]=process.argv.slice(2),browser=await chromium.launch({channel:'chrome',headless:true});
+ try{
+  const context=await browser.newContext();await context.addInitScript(()=>{if(!sessionStorage.getItem('restoreFixtureInitialized')){sessionStorage.setItem('jadPrintAdmin','restore-ui-fixture');sessionStorage.setItem('restoreFixtureInitialized','1');}});
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(url+'/ti');await page.locator('#workspace').waitFor({state:'visible'});await page.locator('[data-tab=audits]').click();await page.getByText('Importar/restaurar respaldo del servidor',{exact:true}).click();await page.locator('#restoreBackupFile').setInputFiles(file);await page.locator('#previewBackup').click();await page.locator('#backupPreview').getByText(/Activos: 1/).waitFor();
+  await page.locator('#restoreConfirmation').fill('RESTAURAR');page.once('dialog',d=>d.accept());await page.locator('#restoreBackup').click();await page.locator('#auth').waitFor({state:'visible'});assert.equal(await page.evaluate(()=>sessionStorage.getItem('jadPrintAdmin')),null);
+  await page.goto(url+'/');await page.locator('#email').fill('backup-ui@example.test');await page.locator('#password').fill('1234');await page.locator('#loginForm button').click();await page.locator('#dashboard').waitFor({state:'visible'});await page.goto(url+'/ti');await page.locator('#workspace').waitFor({state:'visible'});await page.waitForFunction(()=>total===1);await page.locator('[data-tab=audits]').click();await page.getByText('Importar/restaurar respaldo del servidor',{exact:true}).click();const download=page.waitForEvent('download');await page.locator('#backupBeforeRestore').click();assert.equal((await download).suggestedFilename(),'PRINTER-TAB-Antes-De-Restaurar.zip');assert.deepEqual(errors,[]);
+  console.log('Console restore UI OK: upload ZIP, preview, confirmation, replacement, logout, original password, restored inventory and safety-backup download. Temporary server only.');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

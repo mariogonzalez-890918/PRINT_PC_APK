@@ -12,7 +12,8 @@ def main():
     parser.add_argument('--headless',action='store_true')
     args = parser.parse_args()
     mode = args.mode
-    home = Path(os.environ.get('LOCALAPPDATA','.')) / 'JADPrint'
+    from app_paths import data_home
+    home = data_home()
     if mode=='update-ready':
         from managed_updates import ready
         print(json.dumps(ready(home/'agent')));return
@@ -86,8 +87,9 @@ def main():
             print(json.dumps({'printers':names,'id':device['id']}))
         return
     if mode == 'status':
+        from version import VERSION
         from hub import Service
-        result = {'hub_configured':False,'agent_configured':(home/'agent'/'agent.json').exists(),'url':'http://localhost:8765'}
+        result = {'version':VERSION,'hub_configured':False,'agent_configured':(home/'agent'/'agent.json').exists(),'url':'http://localhost:8765'}
         if (home/'hub'/'hub.sqlite3').exists():
             service = Service(home/'hub')
             logo = service.logo()
@@ -124,6 +126,9 @@ def main():
             if not data.get('replace'):raise ValueError('Esta PC ya está vinculada.')
             if (home/'agent'/'inflight.json').exists() or (home/'sender'/'pending.json').exists():
                 raise ValueError('Hay un trabajo sin confirmar. Revisa el servidor actual antes de cambiar la vinculación.')
+        path.parent.mkdir(parents=True,exist_ok=True)
+        import tempfile
+        with tempfile.TemporaryFile(dir=path.parent):pass
         if data['code'].strip().startswith('PT3.'):
             from registration import join
             config=join(data['email'].strip(),data['code'].strip(),data['name'].strip(),'pc')

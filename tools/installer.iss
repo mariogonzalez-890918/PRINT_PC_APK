@@ -3,15 +3,15 @@
 #endif
 #if TargetArch == "x86"
   #define PackagePath "..\.build\package-x86"
-  #define InstallerName "PRINTER-TAB-Instalador-0.9.3-x86"
+  #define InstallerName "PRINTER-TAB-Instalador-0.9.4-x86"
 #else
   #define PackagePath "..\.build\package"
-  #define InstallerName "PRINTER-TAB-Instalador-0.9.3"
+  #define InstallerName "PRINTER-TAB-Instalador-0.9.4"
 #endif
 [Setup]
 AppId={{35063ED7-9DB3-45CD-BE74-BFAF9F15BBE9}
 AppName=PRINTER-TAB
-AppVersion=0.9.3
+AppVersion=0.9.4
 MinVersion=10.0
 AppPublisher=Área de TI GMP
 DefaultDirName={localappdata}\Programs\PRINTER-TAB
@@ -42,11 +42,13 @@ Name: "desktopicon"; Description: "Crear acceso directo PRINTER-TAB en el escrit
 Name: "startupagent"; Description: "Iniciar el agente de impresión al entrar a Windows (después de vincular esta PC)"; Flags: unchecked
 
 [Files]
+Source: "{#PackagePath}\RecoveryApply.exe"; Flags: dontcopy
 Source: "{#PackagePath}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
+Name: "{group}\Regresar a versión anterior"; Filename: "{app}\RecoveryApply.exe"; Parameters: "--recover ""{app}"""
 Name: "{group}\PRINTER-TAB"; Filename: "{app}\PRINTER-TAB.exe"
 Name: "{group}\Desinstalar PRINTER-TAB"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\PRINTER-TAB"; Filename: "{app}\PRINTER-TAB.exe"; Tasks: desktopicon
@@ -63,3 +65,39 @@ Type: files; Name: "{userprograms}\JAD Print\Desinstalar JAD Print.lnk"
 
 [Run]
 Filename: "{app}\PRINTER-TAB.exe"; Description: "Abrir PRINTER-TAB"; Flags: nowait postinstall skipifsilent
+
+
+[Code]
+var BackupMade, InstallCompleted: Boolean;
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var Code: Integer; Helper: String;
+begin
+  Result := '';
+  if FileExists(ExpandConstant('{app}\PRINTER-TAB.exe')) then begin
+    ExtractTemporaryFile('RecoveryApply.exe');
+    Helper := ExpandConstant('{tmp}\RecoveryApply.exe');
+    if not Exec(Helper, '--snapshot "' + ExpandConstant('{app}') + '" {#SetupSetting("AppVersion")}', '', SW_HIDE, ewWaitUntilTerminated, Code) then begin
+      Result := 'No se pudo preparar la recuperación. Se conserva la versión instalada.'; exit;
+    end;
+    if Code <> 0 then begin
+      Result := 'No se pudo identificar o respaldar la versión instalada. También se rechaza instalar una versión anterior. No se reemplazó el programa.'; exit;
+    end;
+    BackupMade := True;
+  end;
+end;
+procedure CurStepChanged(CurStep: TSetupStep);
+var Code: Integer;
+begin
+  if CurStep = ssPostInstall then begin
+    if not Exec(ExpandConstant('{app}\runtime\python.exe'), '-c "import hub, agent, ti_qr, managed_updates, openpyxl, qrcode"', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) then Code := 1;
+    if Code <> 0 then RaiseException('La nueva versión no pasó su comprobación. Se cancela y se recupera la instalación anterior.');
+  end;
+  if CurStep = ssDone then InstallCompleted := True;
+end;
+procedure DeinitializeSetup();
+var Code: Integer;
+begin
+  if BackupMade and not InstallCompleted then begin
+    Exec(ExpandConstant('{tmp}\RecoveryApply.exe'), '--restore-only "' + ExpandConstant('{app}') + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  end;
+end;

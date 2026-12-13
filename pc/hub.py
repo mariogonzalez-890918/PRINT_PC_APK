@@ -1,6 +1,7 @@
 """JAD Print: local account, device enrollment, permissions and durable print queue."""
 from __future__ import annotations
 import argparse
+from maintenance import Busy
 from contextlib import contextmanager
 import base64
 import getpass
@@ -37,6 +38,8 @@ class Service:
         self.files = self.home / 'queue'
         self.files.mkdir(exist_ok=True)
         self.lock = threading.RLock()
+        from maintenance import Gate
+        self.request_gate=Gate()
         with self.db() as db:
             db.executescript('''
             PRAGMA journal_mode=WAL;
@@ -473,7 +476,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('X-Frame-Options', 'DENY')
-        self.send_header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'")
+        self.send_header('Content-Security-Policy', (('connect-src '+getattr(self,'qr_connect_sources','')+'; ') if getattr(self,'qr_connect_sources','') else '')+"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(data)
 
@@ -500,6 +503,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         value = self.headers.get('Authorization','')
         return value[7:] if value.startswith('Bearer ') else ''
 
+    def do_OPTIONS(self):
+        self.dispatch('OPTIONS')
+
     def do_GET(self):
         self.dispatch('GET')
 
@@ -508,7 +514,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def dispatch(self, method):
         try:
-            self.route(method, urllib.parse.urlsplit(self.path).path)
+            path=urllib.parse.urlsplit(self.path).path
+            with self.service.request_gate.enter(write=method=='POST' and path=='/api/admin/backup-restore'):
+                self.route(method,path)
+        except Busy as e:
+            self.close_connection=True;self.respond({'error':str(e)},503)
         except PermissionError as e:
             if urllib.parse.urlsplit(self.path).path in ('/api/login','/api/enroll'):
                 self.server.auth_failure(self.client_address[0])
@@ -522,6 +532,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def route(self, method, path):
         s = self.service
+        self.qr_connect_sources=''
         self._json_body=None
         self.principal=None
         if path.startswith('/api/admin/'):
@@ -537,8 +548,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'0.9.3','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'0.9.4','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
+        if method=='POST' and path in ('/api/admin/backup-preview','/api/admin/backup-restore'):
+            if self.principal['role']!='administrador':raise PermissionError('Solo Superadministrador puede restaurar respaldos.')
+            from console_restore import preview,restore
+            content=self.read_body(128*1024*1024)
+            result=preview(s,content) if path.endswith('preview') else restore(s,content,self.headers.get('X-Backup-SHA256',''),self.headers.get('X-Backup-Confirmation',''))
+            self.respond(result);return
+        if method=='GET' and path=='/api/admin/backup-before-restore.zip':
+            from console_restore import previous
+            self.respond(previous(s),mime='application/zip');return
         if method=='GET' and path=='/api/admin/backup.zip':
             if not s.admin(self.token()):raise PermissionError('Se requiere sesión administradora.')
             from backup_config import server_backup
@@ -552,7 +572,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path.startswith('/api/qr/'):
             from ti_qr_routes import route
             route(self,method,path);return
+        if method in ('GET','OPTIONS') and path.startswith('/qr-health/'):
+            from qr_network import health
+            health(self,path[len('/qr-health/'):]);return
+        if method=='GET' and path=='/qr-network.js':
+            self.respond((Path(__file__).parent/'qr-network.js').read_bytes(),mime='text/javascript');return
         if method=='GET' and path.startswith('/q/'):
+            from qr_network import for_token
+            network=for_token(s.ti,path[3:])
+            if network:self.qr_connect_sources="'self' "+' '.join(network['routes'])
             from ti_qr import public_page
             content=public_page(s.ti,path[3:])
             self.respond(content if content else b'Ficha no disponible.',status=200 if content else 404,mime='text/html')
@@ -849,7 +877,8 @@ def run(home, port=8765, interactive=True):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--home',default=str(Path(os.environ.get('LOCALAPPDATA','.')) / 'JADPrint' / 'hub'))
+    from app_paths import data_home
+    parser.add_argument('--home',default=str(data_home()/'hub'))
     parser.add_argument('--port',type=int,default=8765)
     args = parser.parse_args()
     run(args.home,args.port)

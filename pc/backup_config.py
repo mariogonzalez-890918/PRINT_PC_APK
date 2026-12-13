@@ -4,6 +4,7 @@ from contextlib import closing
 import io
 import json
 import os
+from app_paths import data_home
 from pathlib import Path
 import shutil
 import sqlite3
@@ -55,7 +56,7 @@ def export_file(home,path):
 def restore_file(home,path,confirmation):
     if confirmation!='RESTAURAR':raise ValueError('Escribe RESTAURAR para confirmar.')
     home=Path(home).absolute()
-    if home!=(Path(os.environ['LOCALAPPDATA'])/'JADPrint').absolute() or home.is_symlink() or home.is_junction():raise ValueError('Ruta de datos inválida.')
+    if home!=data_home().absolute() or home.is_symlink() or home.is_junction():raise ValueError('Ruta de datos inválida.')
     if (home/'hub').exists() or (home/'agent').exists() or (home/'sender').exists():
         raise ValueError('Restablece primero la configuración local. La restauración requiere un equipo limpio.')
     source=Path(path)
@@ -84,7 +85,7 @@ def restore_file(home,path,confirmation):
 def clear_origin(home,path,confirmation):
     if confirmation!='BORRAR ORIGEN':raise ValueError('Escribe BORRAR ORIGEN para confirmar.')
     home=Path(home).absolute()
-    if home!=(Path(os.environ['LOCALAPPDATA'])/'JADPrint').absolute() or home.is_symlink() or home.is_junction():raise ValueError('Ruta de datos inválida.')
+    if home!=data_home().absolute() or home.is_symlink() or home.is_junction():raise ValueError('Ruta de datos inválida.')
     target=Path(path).absolute().resolve()
     if home.resolve() in target.parents or target==home.resolve():raise ValueError('El respaldo debe quedar fuera de los datos de origen.')
     # Verify the supplied backup matches the current account data before any removal.

@@ -423,3 +423,29 @@ Actualiza el servidor y recarga la consola. En Inventario general → Etiquetas 
 El lote mide 35 × 35 mm por etiqueta. Se elimina el marco exterior de la etiqueta: ahora el borde negro rodea únicamente el QR, por fuera de su margen blanco de lectura. El ID patrimonial de los equipos asignados queda debajo y fuera del recuadro; no se imprime SKU. La misma corrección se aplica a los formatos anteriores. Imprime al 100 %, sin ajustar tamaño.
 
 **Reimprimir etiquetas preparadas** vuelve a imprimir los mismos códigos que están en pantalla, sin generar otros, mientras la página siga abierta. Si cierras o recargas la página se pierde esta preparación; los QR ya creados siguen guardados y utilizables al escanearlos. Generar otro lote crea nuevos códigos por activar. El lote mixto se genera atómicamente: si falla un equipo seleccionado no se guardan QR parciales de esa solicitud.
+
+
+## Direcciones conservadas, rutas nuevas y recuperación · 0.9.4
+
+En Etiquetas QR puedes guardar LAN, Radmin y ZeroTier **solo para QR nuevos**. Las direcciones indicadas son LAN `http://192.178.0.220:8765`, Radmin `http://26.18.148.82:8765` y ZeroTier `http://10.82.173.226:8765`; confirma los campos y activa Rutas alternativas al guardar. Se prueba ese orden con hasta cinco segundos por ruta, verificando el token y la identidad del servidor antes de cambiar de dirección.
+
+**Límite de red:** el navegador tiene que abrir primero la dirección contenida en el QR para cargar la lógica. Si esa IP no responde desde donde estás, no puede redirigir por sí sola; sin página puente accesible no se cubre ese primer fallo. HTTPS hacia HTTP y las políticas de acceso a redes privadas también pueden bloquear comprobaciones. La ficha muestra enlaces manuales a las rutas cuando logra cargar. No se activa ninguna VPN ni se crea conectividad entre redes.
+
+Cada código nuevo guarda su dirección y sus rutas al generarse. Cambiar ajustes posteriores no cambia sus enlaces, token, estado o asignación, tampoco al reimprimir. Para códigos anteriores que aún no guardaban origen, se utiliza la dirección previa guardada; si falta, se exige indicar la dirección de los QR ya impresos antes de guardar o reimprimir. Si los lotes históricos se imprimieron con direcciones diferentes, no se puede deducir su origen solo por el token: conserva el papel y verifica la dirección histórica antes de reimprimir. Los QR antiguos no reciben el nuevo script de redirección.
+
+**Recuperación de Windows moderno:** el instalador identifica la versión real mediante `pc/version.py` y rechaza reemplazar una versión más nueva por otra anterior. Antes de actualizar una instalación existente crea una copia verificada de los archivos del programa en la carpeta hermana `PRINTER-TAB-rollback`. Si no puede identificarla o respaldarla, cancela sin reemplazar el programa. Después de copiar valida importaciones del runtime; si falla o se interrumpe la instalación, intenta restaurar el respaldo anterior. Esto complementa la reversión del instalador. No se considera una prueba completa de funcionamiento de la impresora o interfaz.
+
+El panel incluye **Versión anterior** y el menú Inicio incluye **Regresar a versión anterior** para cuando el panel nuevo no abra. Detén los servicios y confirma la recuperación; la copia se comprueba antes de restaurar. La cuenta, inventario y asignaciones en `JADPrint` no se borran ni se reemplazan. El programa recuperado vuelve a utilizar el comportamiento de esa versión. Se necesita un respaldo creado por este instalador; una instalación nueva sin versión previa no puede regresar. No reinicia Windows. La recuperación automática/manual descrita corresponde al instalador moderno x64/x86; XP y Windows 7 conservan su edición nativa y actualización manual.
+
+Las pruebas utilizan carpetas de programa y cuentas sintéticas. No se instaló ni restauró esta PC, ni se modificaron impresoras o datos reales. Las pruebas de rutas simulan fallos y no certifican que la VPN real esté conectada.
+
+
+### Importar respaldo desde la consola
+
+En **Inventario → Auditorías y respaldo**, junto a Descargar respaldo, abre **Importar/restaurar respaldo del servidor**. Elige el ZIP de PRINTER-TAB (hasta 128 MB), valida y revisa la cuenta y cantidades; escribe RESTAURAR y confirma. Solo el Superadministrador puede hacerlo y el respaldo debe ser de la misma cuenta. Se conserva la contraseña actual y la dirección configurada de este servidor.
+
+La restauración reemplaza el inventario por el respaldo; guarda antes una copia descargable del estado actual. El servidor entra en mantenimiento, espera a que terminen otras solicitudes y rechaza la restauración si hay impresiones pendientes o reclamadas. Se cierran las sesiones, se desactivan los equipos importados y se quitan sus permisos de impresión para volver a vincular y asignar explícitamente. Los trabajos pendientes del respaldo no se reimprimen.
+
+Los códigos QR actuales se conservan con sus direcciones; si su activo ya no existe en el inventario restaurado, quedan suspendidos y sin asignar. Los QR que solo estaban en el respaldo se recuperan con sus datos originales. Después vuelve a iniciar sesión con la contraseña actual. El botón **Descargar respaldo previo a la última restauración** recupera la copia automática previa. Este ZIP restaura datos del servidor y es distinto de Versión anterior, que recupera archivos del programa.
+
+Se refuerza además la lectura Unicode de LOCALAPPDATA y la recuperación conservadora de rutas con acentos mal codificados: solo se corrigen si coinciden con la carpeta que Windows identifica para el usuario actual. No se cambia una carpeta de datos existente por otra silenciosamente. Si hay una denegación real de permisos, no se evita ni se ejecuta como otro usuario. La vinculación comprueba que pueda guardar localmente antes de contactar al servidor.

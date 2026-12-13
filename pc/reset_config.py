@@ -4,6 +4,7 @@ from datetime import datetime
 import hashlib
 import json
 import os
+from app_paths import data_home
 from pathlib import Path
 import socket
 import uuid
@@ -34,7 +35,7 @@ def reset_local(home,scope,confirmation):
     if scope not in ('client','all') or confirmation!='RESTABLECER':
         raise ValueError('Selecciona el alcance y escribe RESTABLECER para confirmar.')
     home=Path(home).absolute()
-    expected=(Path(os.environ['LOCALAPPDATA'])/'JADPrint').absolute()
+    expected=data_home().absolute()
     if home!=expected or home.is_symlink() or home.is_junction():
         raise ValueError('Ruta de datos no válida para restablecer.')
     backup_root=home.parent/'PRINTER-TAB-Respaldos'

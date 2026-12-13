@@ -30,13 +30,13 @@ if len(sys.argv)>1 and sys.argv[1]=='--runtime':
         assert service.ti.listing({})['total']==2
         from quick_assignment import assign
         from managed_updates import fleet
-        assert fleet(service)['version']==VERSION=='0.9.3'
+        assert fleet(service)['version']==VERSION=='0.9.4'
     print('Packaged runtime inventory, template, peripherals, roles and updates: OK');sys.exit(0)
 for package,arch in [('package',0x8664),('package-x86',0x14c)]:
     folder=ROOT/'.build'/package
     for source in (ROOT/'pc').iterdir():
         if source.suffix in ('.py','.js','.html','.css','.svg','.png','.ico'):assert source.read_bytes()==(folder/'pc'/source.name).read_bytes(),source.name
-    for name in ['PRINTER-TAB.exe','UpdateApply.exe','runtime/python.exe']:assert machine(folder/name)==arch,name
+    for name in ['PRINTER-TAB.exe','UpdateApply.exe','RecoveryApply.exe','runtime/python.exe']:assert machine(folder/name)==arch,name
     probe=folder/'pc'/'_release_probe.py'
     try:
         probe.write_bytes(Path(__file__).read_bytes())

@@ -70,7 +70,7 @@ class LifecycleTest(unittest.TestCase):
     def test_legacy_token_migration_preserves_printed_url_and_suspends_baja(self):
         ident=self.create();token='B'*16
         with self.service.db() as db:
-            db.execute('DROP TABLE ti_qr_tokens');db.execute('CREATE TABLE ti_qr_tokens(token TEXT PRIMARY KEY,asset_id TEXT NOT NULL UNIQUE REFERENCES ti_assets(id))');db.execute('INSERT INTO ti_qr_tokens VALUES(?,?)',(token,ident));db.execute("UPDATE ti_assets SET state='Baja' WHERE id=?",(ident,))
+            db.execute('DROP TABLE ti_qr_origins');db.execute('DROP TABLE ti_qr_tokens');db.execute('CREATE TABLE ti_qr_tokens(token TEXT PRIMARY KEY,asset_id TEXT NOT NULL UNIQUE REFERENCES ti_assets(id))');db.execute('INSERT INTO ti_qr_tokens VALUES(?,?)',(token,ident));db.execute("UPDATE ti_assets SET state='Baja' WHERE id=?",(ident,))
         migrated=Service(self.temp.name);self.assertEqual(public_data(migrated.ti,token)['status'],'suspended')
         with migrated.db() as db:self.assertEqual(db.execute('SELECT token FROM ti_qr_tokens').fetchone()[0],token)
 
