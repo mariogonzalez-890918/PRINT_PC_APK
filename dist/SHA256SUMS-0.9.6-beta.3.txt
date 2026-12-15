@@ -1,0 +1,4 @@
+93969659bea4e62999d1e24c3d501cbe0dc56f2c33a40dbb9a8a9f599be5d2a5  PRINTER-TAB-Servidor-0.9.6-beta.3.exe
+75011b5107c449382ebe422d265ff151609c8d89fbcfa35d01598a3c817416ea  GUIA-Migracion-Servicios-0.9.6-beta.3.md
+900e55a5f9b4b18b5547a45155da92fd5f57d889849b2f2b40db6e08a298c1b6  VALIDACION-0.9.6-beta.3.json
+df3348c64b1a6eff24968a876cdbbd1d35740f8c81e133fcebf79bb2a91b194e  Componente-Recuperacion-0.9.5.zip

@@ -1,0 +1,15 @@
+{
+  "version": "0.9.6-beta.3",
+  "channel": "beta",
+  "migration_tests": 10,
+  "packaged_integration": "passed: migration, matching, history, signed PDF unchanged, original key recovery, backup and restore with restart",
+  "regressions": [
+    "directory rename blocked still migrates",
+    "existing services folder preserved",
+    "activation failure retains verified copy and retry reuses it",
+    "interrupted copy resumes",
+    "concurrent migration rejected"
+  ],
+  "production_server_modified": false,
+  "installer_sha256": "93969659bea4e62999d1e24c3d501cbe0dc56f2c33a40dbb9a8a9f599be5d2a5"
+}

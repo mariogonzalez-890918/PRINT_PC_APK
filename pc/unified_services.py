@@ -96,32 +96,95 @@ def inspect(value):
     fingerprint=hashlib.sha256(json.dumps([ledger.hexdigest(),files],sort_keys=True).encode()).hexdigest()
     return dict(path=str(folder),counts=counts,files=files,bytes=total,fingerprint=fingerprint,ledger=ledger.hexdigest())
 
+class MigrationLock:
+    def __init__(self,home):self.path=Path(home)/'services-migration.lock';self.file=None
+    def __enter__(self):
+        self.file=self.path.open('a+b');self.file.seek(0,2)
+        if self.file.tell()==0:self.file.write(b'0');self.file.flush()
+        self.file.seek(0)
+        try:
+            if os.name=='nt':
+                import msvcrt
+                msvcrt.locking(self.file.fileno(),msvcrt.LK_NBLCK,1)
+            else:
+                import fcntl
+                fcntl.flock(self.file.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except OSError:
+            self.file.close();self.file=None
+            raise ValueError('Ya hay una migración en curso. Espera a que termine y actualiza el estado.') from None
+        return self
+    def __exit__(self,*args):
+        if self.file:
+            try:
+                self.file.seek(0)
+                if os.name=='nt':
+                    import msvcrt
+                    msvcrt.locking(self.file.fileno(),msvcrt.LK_UNLCK,1)
+                else:
+                    import fcntl
+                    fcntl.flock(self.file.fileno(),fcntl.LOCK_UN)
+            finally:self.file.close()
+
+def verify_copy(source,target):
+    copied=inspect(target)
+    if copied['counts']!=source['counts'] or copied['ledger']!=source['ledger']:raise ValueError('La copia no conserva todos los registros. No se activó.')
+    expected={k:v for k,v in source['files'].items() if k!='servicios.sqlite'}
+    actual={k:v for k,v in copied['files'].items() if k!='servicios.sqlite'}
+    if actual!=expected:raise ValueError('La copia no conserva todos los archivos. No se activó.')
+    return copied
+
 def migrate(home,value,fingerprint,confirmation):
     if confirmation!='MIGRAR':raise ValueError('Escribe MIGRAR para confirmar la copia verificada.')
-    home=Path(home);target=home.parent/'services';config=home/'services-module.json'
-    if target.exists() or config.exists():raise ValueError('Ya existe una migración. Se conserva sin sobrescribirla.')
+    home=Path(home).resolve()
+    with MigrationLock(home):return _migrate_locked(home,value,fingerprint)
+
+def _migrate_locked(home,value,fingerprint):
+    config=home/'services-module.json';journal=home/'services-migration-pending.json'
+    if config.exists():raise ValueError('Ya existe una migración registrada. Se conserva sin sobrescribirla.')
     before=inspect(value)
     if before['fingerprint']!=fingerprint:raise ValueError('Los datos cambiaron desde la vista previa. Valida de nuevo antes de migrar.')
-    source=Path(before['path']);stage=home.parent/('services-migrating-'+uuid.uuid4().hex)
-    if stage.is_relative_to(source) or target==source:raise ValueError('El destino debe estar fuera de los datos originales.')
-    if shutil.disk_usage(home).free<before['bytes']*2+64*1024*1024:raise ValueError('No hay espacio suficiente para conservar y verificar una copia completa.')
-    try:
-        (stage/'data').mkdir(parents=True)
-        with closing(sqlite3.connect((source/'data'/'servicios.sqlite').as_uri()+'?mode=ro',uri=True)) as src,closing(sqlite3.connect(stage/'data'/'servicios.sqlite')) as dst:src.backup(dst)
-        for rel,digest in before['files'].items():
-            if rel=='servicios.sqlite':continue
-            dest=stage/'data'/rel;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source/'data'/rel,dest)
-            if digest_file(dest)!=digest:raise ValueError('La copia de un archivo no coincide. El origen se conserva.')
-        copied=inspect(stage);after=inspect(source)
-        if after['fingerprint']!=fingerprint or copied['counts']!=before['counts'] or copied['ledger']!=before['ledger']:raise ValueError('Los datos cambiaron durante la copia. Se detuvo la migración.')
+    source=Path(before['path']);pending=None
+    if journal.exists():
+        try:pending=json.loads(journal.read_text('utf-8'))
+        except (OSError,ValueError):raise ValueError('No se pudo leer el registro de la copia pendiente. Se conservan los datos para revisión.') from None
+    same=bool(pending and pending.get('source')==str(source) and pending.get('fingerprint')==fingerprint)
+    if same:
+        target=Path(pending['path'])
+        import re
+        if target.parent!=home.parent or not re.fullmatch(r'services-[a-f0-9]{32}',target.name) or target.is_symlink() or (hasattr(target,'is_junction') and target.is_junction()):raise ValueError('Ruta de copia pendiente inválida. No se modificaron los datos.')
+    else:
+        target=home.parent/('services-'+uuid.uuid4().hex)
+        if target.is_relative_to(source) or target==source:raise ValueError('El destino debe estar fuera de los datos originales.')
+        pending=dict(path=str(target),source=str(source),fingerprint=fingerprint,state='copying')
+        atomic(journal,pending)
+    # This directory keeps its name from creation through activation. Windows
+    # scanners and open directory handles cannot block a final directory rename.
+    if target.exists():
+        stopped(target)
+        data=target/'data'
+        if data.is_symlink() or (hasattr(data,'is_junction') and data.is_junction()):raise ValueError('La copia pendiente contiene enlaces. No se activó.')
+        manifest(target)
+    if pending.get('state')!='verified':
+        if shutil.disk_usage(home).free<before['bytes']*2+64*1024*1024:raise ValueError('No hay espacio suficiente para conservar y verificar una copia completa.')
+        (target/'data').mkdir(parents=True,exist_ok=True)
+        with closing(sqlite3.connect((source/'data'/'servicios.sqlite').as_uri()+'?mode=ro',uri=True)) as src,closing(sqlite3.connect(target/'data'/'servicios.sqlite')) as dst:src.backup(dst)
         for rel,expected in before['files'].items():
-            if rel!='servicios.sqlite' and copied['files'].get(rel)!=expected:raise ValueError('No se conservaron todos los archivos.')
-        report={k:v for k,v in before.items() if k!='files'};report.update(destination=str(target),migrated_at=time.time(),file_count=len(before['files']))
-        atomic(stage/'migration-report.json',report);os.replace(stage,target)
-        atomic(config,dict(path=str(target),source=str(source),verified=True))
-        return report
-    finally:
-        if stage.exists() and stage.is_relative_to(home.parent) and stage.name.startswith('services-migrating-'):shutil.rmtree(stage)
+            if rel=='servicios.sqlite':continue
+            dest=target/'data'/rel
+            for parent in [dest,*dest.parents]:
+                if parent==target:break
+                if parent.is_symlink() or (hasattr(parent,'is_junction') and parent.is_junction()):raise ValueError('La copia pendiente contiene enlaces. No se activó.')
+            dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source/'data'/rel,dest)
+            if digest_file(dest)!=expected:raise ValueError('La copia de un archivo no coincide. Se conserva para reintentar.')
+        verify_copy(before,target)
+        pending['state']='verified';atomic(journal,pending)
+    else:verify_copy(before,target)
+    if inspect(source)['fingerprint']!=fingerprint:raise ValueError('Los datos originales cambiaron durante la copia. Valida de nuevo antes de activar.')
+    report={k:v for k,v in before.items() if k!='files'};report.update(destination=str(target),migrated_at=time.time(),file_count=len(before['files']))
+    atomic(target/'migration-report.json',report)
+    try:atomic(config,dict(path=str(target),source=str(source),verified=True))
+    except OSError:raise ValueError('La copia verificada se conservó en '+str(target)+'. Windows no permitió registrar su activación. Reintenta la migración; se reutilizará esa copia sin reemplazar el origen.') from None
+    return report
 
 class Manager:
     def __init__(self,service,app=None):

@@ -6,8 +6,10 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'pc'))
-from unified_services import inspect,migrate,stopped
+from unified_services import inspect,migrate,stopped,MigrationLock
+import unified_services
 
 class MigrationTests(unittest.TestCase):
     def setUp(self):
@@ -42,5 +44,37 @@ class MigrationTests(unittest.TestCase):
         before=inspect(self.source)
         with self.assertRaises(ValueError):migrate(self.home,self.source,before['fingerprint'],'')
         self.assertFalse((self.home.parent/'services').exists())
+    def test_windows_directory_rename_denied_still_activates_verified_copy(self):
+        before=inspect(self.source);replace=os.replace;directory_calls=[]
+        def denied_directory(src,dst):
+            if Path(src).is_dir():
+                directory_calls.append(str(src));raise PermissionError(5,'Acceso denegado')
+            return replace(src,dst)
+        with patch('unified_services.os.replace',side_effect=denied_directory):report=migrate(self.home,self.source,before['fingerprint'],'MIGRAR')
+        self.assertEqual(directory_calls,[]);self.assertEqual(inspect(Path(report['destination']))['ledger'],before['ledger']);self.assertEqual(inspect(self.source)['fingerprint'],before['fingerprint'])
+    def test_existing_services_directory_is_preserved(self):
+        existing=self.home.parent/'services';existing.mkdir();(existing/'keep.txt').write_text('datos anteriores','utf-8');before=inspect(self.source)
+        report=migrate(self.home,self.source,before['fingerprint'],'MIGRAR');self.assertNotEqual(Path(report['destination']),existing);self.assertEqual((existing/'keep.txt').read_text('utf-8'),'datos anteriores')
+    def test_failed_activation_reuses_verified_copy_without_overwriting_source(self):
+        before=inspect(self.source);atomic=unified_services.atomic
+        def deny_configuration(path,value):
+            if Path(path)==self.home/'services-module.json':raise PermissionError(5,'Acceso denegado')
+            return atomic(path,value)
+        with patch('unified_services.atomic',side_effect=deny_configuration):
+            with self.assertRaisesRegex(ValueError,'copia verificada'):migrate(self.home,self.source,before['fingerprint'],'MIGRAR')
+        copies=[p for p in self.home.parent.glob('services-*') if p.is_dir()];self.assertEqual(len(copies),1);digest=hashlib.sha256((copies[0]/'data/servicios.sqlite').read_bytes()).hexdigest()
+        report=migrate(self.home,self.source,before['fingerprint'],'MIGRAR');self.assertEqual(Path(report['destination']),copies[0]);self.assertEqual(hashlib.sha256((copies[0]/'data/servicios.sqlite').read_bytes()).hexdigest(),digest);self.assertEqual(inspect(self.source)['fingerprint'],before['fingerprint'])
+    def test_parallel_migration_is_rejected(self):
+        before=inspect(self.source)
+        with MigrationLock(self.home):
+            with self.assertRaisesRegex(ValueError,'en curso'):migrate(self.home,self.source,before['fingerprint'],'MIGRAR')
+        self.assertFalse((self.home/'services-module.json').exists())
+    def test_interrupted_copy_can_resume_in_same_owned_directory(self):
+        before=inspect(self.source);copy=unified_services.shutil.copy2
+        def interrupt_copy(src,dst):raise PermissionError(5,'Acceso denegado temporal')
+        with patch('unified_services.shutil.copy2',side_effect=interrupt_copy):
+            with self.assertRaises(PermissionError):migrate(self.home,self.source,before['fingerprint'],'MIGRAR')
+        copies=[p for p in self.home.parent.glob('services-*') if p.is_dir()];self.assertEqual(len(copies),1);self.assertFalse((self.home/'services-module.json').exists())
+        report=migrate(self.home,self.source,before['fingerprint'],'MIGRAR');self.assertEqual(Path(report['destination']),copies[0]);self.assertEqual(inspect(self.source)['fingerprint'],before['fingerprint']);self.assertEqual(inspect(copies[0])['ledger'],before['ledger'])
 
 if __name__=='__main__':unittest.main()
