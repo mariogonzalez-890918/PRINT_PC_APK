@@ -1,11 +1,11 @@
 // Entirely synthetic fixture. The random test password arrives through stdin, never a command line.
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import {randomBytes,randomUUID,createHash} from 'node:crypto';
+import {randomBytes,randomUUID,createHash,createCipheriv} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import bcrypt from 'bcryptjs';
 let input='';for await(const chunk of process.stdin)input+=chunk;
-const {home,password}=JSON.parse(input),data=path.join(home,'data');await fs.mkdir(data,{recursive:true});await fs.writeFile(path.join(data,'.clave-servidor'),randomBytes(32));
+const {home,password}=JSON.parse(input),data=path.join(home,'data'),encryptionKey=randomBytes(32);await fs.mkdir(data,{recursive:true});await fs.writeFile(path.join(data,'.clave-servidor'),encryptionKey);
 const db=new DatabaseSync(path.join(data,'servicios.sqlite'));db.exec(await fs.readFile('portable/schema.sql','utf8'));db.exec('PRAGMA user_version=1; PRAGMA foreign_keys=ON;');
 const id=()=>randomUUID(),ids={user:id(),branch:id(),asset:id(),second:id(),service:id(),version:id(),request:id(),signature:id(),evidence:id()};
 function insert(table,row){const keys=Object.keys(row);db.prepare('INSERT INTO "'+table+'" ('+keys.map(k=>'"'+k+'"').join(',')+') VALUES ('+keys.map(()=>'?').join(',')+')').run(...Object.values(row));}
@@ -21,5 +21,7 @@ insert('SignatureRequest',{id:ids.request,tokenHash:hash('request'),serviceId:id
 insert('Signature',{id:ids.signature,requestId:ids.request,versionId:ids.version,signer:'Receptor de prueba',acceptance:'Aceptación histórica',image:Buffer.from('firma histórica cifrada'),vectors:'[]'});
 await fs.mkdir(path.join(data,'evidence'));const evidence=Buffer.from('evidencia histórica');await fs.writeFile(path.join(data,'evidence','historical.bin'),evidence);
 insert('ServiceEvidence',{id:ids.evidence,serviceId:ids.service,name:'Evidencia histórica',mime:'application/octet-stream',path:'evidence/historical.bin',sha256:hash(evidence)});
-insert('FolioCounter',{year:2026,value:51});insert('AuditLog',{id:id(),actor:ids.user,action:'HISTORICAL',entity:ids.service,details:'{}'});db.close();
+insert('FolioCounter',{year:2026,value:51});insert('AuditLog',{id:id(),actor:ids.user,action:'HISTORICAL',entity:ids.service,details:'{}'});
+const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',encryptionKey,iv),encrypted=Buffer.concat([iv,cipher.update(Buffer.from('dato cifrado de prueba')),cipher.final(),cipher.getAuthTag()]).toString('base64');
+insert('AppSetting',{key:'key-check-fixture',value:JSON.stringify({cipher:encrypted})});db.close();
 console.log(JSON.stringify(ids));

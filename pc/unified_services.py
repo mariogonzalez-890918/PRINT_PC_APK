@@ -69,7 +69,8 @@ def manifest(folder):
 def inspect(value):
     folder=source_folder(value);stopped(folder)
     key=folder/'data'/'.clave-servidor'
-    if not key.is_file() or key.stat().st_size!=32:raise ValueError('Falta la clave original .clave-servidor. Restaura el respaldo completo de Servicios; no se generará otra clave.')
+    if not key.is_file():raise ValueError('Falta la clave original .clave-servidor. Abre «Recuperar clave original» para buscarla en la configuración anterior o recuperarla de un respaldo, conservando esta base.')
+    if key.stat().st_size!=32:raise ValueError('El archivo .clave-servidor está incompleto. Conserva el archivo y revisa su copia original; no se reemplazará automáticamente.')
     with closing(sqlite3.connect((folder/'data'/'servicios.sqlite').as_uri()+'?mode=ro',uri=True)) as db:
         if db.execute('PRAGMA user_version').fetchone()[0]!=1 or db.execute('PRAGMA quick_check').fetchone()[0]!='ok':raise ValueError('La base de Servicios no es compatible o está dañada.')
         if db.execute('PRAGMA foreign_key_check').fetchone():raise ValueError('Hay relaciones incompletas en Servicios. Se conserva el origen para revisión.')
@@ -187,6 +188,23 @@ def admin_route(handler,endpoint,method):
     if method=='GET':handler.respond(ctl.status());return
     if handler.principal['role']!='administrador':raise PermissionError('Solo Superadministrador puede migrar o iniciar Servicios.')
     body=handler.body_json()
+    if endpoint=='services-recover-key':
+        if body.get('confirmation')!='RECUPERAR CLAVE':raise ValueError('Escribe RECUPERAR CLAVE para confirmar la recuperación de la clave original.')
+        folder=source_folder(body.get('path',''));stopped(folder)
+        if (folder/'data'/'.clave-servidor').exists():raise ValueError('Ya existe un archivo de clave. Se conserva y no se reemplaza; revisa la carpeta y el respaldo original.')
+        node=ctl.app/'runtime'/'node.exe';script=ctl.app/'portable'/'recover-key.mjs'
+        if not node.is_file() or not script.is_file():raise ValueError('Instala la actualización beta que incluye recuperación de clave.')
+        backup=body.get('backup','')
+        if backup:
+            backup=Path(backup).expanduser().resolve()
+            if not backup.is_file() or backup.suffix.lower()!='.gmpportable':raise ValueError('Selecciona un respaldo .gmpportable existente en el servidor.')
+        database=folder/'data'/'servicios.sqlite';before=digest_file(database)
+        result=subprocess.run([str(node),'--disable-warning=ExperimentalWarning',str(script)],input=json.dumps(dict(home=str(folder),backup=str(backup) if backup else None,password=body.get('password',''))),encoding='utf-8',capture_output=True,timeout=600,cwd=ctl.app,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        try:answer=json.loads(result.stdout)
+        except ValueError:raise ValueError('No se pudo verificar la clave original. La base actual se conserva.') from None
+        if digest_file(database)!=before:raise ValueError('La base cambió durante la recuperación. Detén Servicios y revisa el origen antes de migrar.')
+        if result.returncode or not answer.get('ok'):raise ValueError(answer.get('error','No se recuperó la clave original.'))
+        handler.respond(answer);return
     if endpoint=='services-preview':
         data=inspect(body.get('path',''));handler.respond({k:v for k,v in data.items() if k not in ('files','ledger')});return
     if endpoint=='services-migrate':

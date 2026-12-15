@@ -73,6 +73,17 @@ class UnifiedIntegration(unittest.TestCase):
                 with self.assertRaises(urllib.error.HTTPError) as denied:call('/services/'+ids['service']+'/asset-link',{'assetId':ids['asset'],'revision':2,'confirm':True},headers={'X-CSRF-Token':'wrong'})
                 self.assertEqual(denied.exception.code,403)
                 headers,backup=call('/admin/backup',{'password':password});self.assertTrue(backup.startswith(b'GMPPORT1'))
+                backup_file=root/'key-recovery.gmpportable';backup_file.write_bytes(backup)
+                original_key=(old/'data/.clave-servidor').read_bytes();(old/'data/.clave-servidor').unlink();old_database_hash=hashlib.sha256((old/'data/servicios.sqlite').read_bytes()).hexdigest()
+                unauthorized=urllib.request.Request(base+'/api/admin/ti/services-recover-key',data=json.dumps({'path':str(old),'confirmation':'RECUPERAR CLAVE'}).encode(),headers={'Content-Type':'application/json'})
+                with self.assertRaises(urllib.error.HTTPError) as denied:urllib.request.urlopen(unauthorized)
+                self.assertEqual(denied.exception.code,403);self.assertFalse((old/'data/.clave-servidor').exists())
+                def recover_key(passphrase):
+                    req=urllib.request.Request(base+'/api/admin/ti/services-recover-key',data=json.dumps({'path':str(old),'backup':str(backup_file),'password':passphrase,'confirmation':'RECUPERAR CLAVE'}).encode(),headers={'Content-Type':'application/json','Authorization':'Bearer '+printer_token})
+                    with urllib.request.urlopen(req,timeout=60) as response:return json.load(response)
+                with self.assertRaises(urllib.error.HTTPError) as denied:recover_key('wrong-backup-password')
+                self.assertEqual(denied.exception.code,400);self.assertFalse((old/'data/.clave-servidor').exists());self.assertEqual(hashlib.sha256((old/'data/servicios.sqlite').read_bytes()).hexdigest(),old_database_hash)
+                self.assertTrue(recover_key(password)['ok']);self.assertEqual((old/'data/.clave-servidor').read_bytes(),original_key);self.assertEqual(hashlib.sha256((old/'data/servicios.sqlite').read_bytes()).hexdigest(),old_database_hash)
                 boundary='QA'+secrets.token_hex(12)
                 parts=[]
                 for name,value in [('password',password),('confirm','RESTAURAR')]:parts.append(('--'+boundary+'\r\nContent-Disposition: form-data; name="'+name+'"\r\n\r\n'+value+'\r\n').encode())

@@ -25,7 +25,7 @@ const plugins=[{name:'portable-storage',setup(b){b.onResolve({filter:/^\.\/backu
 await build({entryPoints:{index:'server/index.ts'},bundle:true,platform:'node',format:'esm',packages:'external',outdir:path.join(stage,'dist-server'),plugins});
 for(const name of ['dist','public'])await fs.cp(name,path.join(stage,name),{recursive:true});
 await fs.mkdir(path.join(stage,'portable'),{recursive:true});
-for(const file of ['entry.mjs','restore.mjs','pending-restore.mjs','unified-config.mjs','schema.sql'])await fs.copyFile('portable/'+file,path.join(stage,'portable',file));
+for(const file of ['entry.mjs','restore.mjs','pending-restore.mjs','unified-config.mjs','schema.sql','recover-key.mjs','key-check.mjs'])await fs.copyFile('portable/'+file,path.join(stage,'portable',file));
 for(const file of ['config.mjs','managed.mjs'])await build({entryPoints:['portable/'+file],outfile:path.join(stage,'portable',file),bundle:true,platform:'node',format:'esm',packages:'external'});
 await fs.writeFile(path.join(stage,'package.json'),JSON.stringify({name:'printer-tab-servicios',type:'module',version:'0.9.6'}));
 console.log('Módulo completo preparado: '+stage);

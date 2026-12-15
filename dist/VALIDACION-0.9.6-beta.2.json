@@ -1,0 +1,20 @@
+{
+  "version": "0.9.6-beta.2",
+  "channel": "beta",
+  "baseline_python_suite": 201,
+  "baseline_services_suite": 26,
+  "key_recovery_tests": {
+    "passed": 4,
+    "cases": [
+      "correct original config",
+      "wrong key rejected",
+      "alternative config verified against ciphertext",
+      "missing config requests backup"
+    ]
+  },
+  "migration_regression_tests": 5,
+  "packaged_end_to_end": "passed: original key from backup, wrong password rejected, unauthenticated rejected, exact database bytes unchanged, full migration/asset matching/history/signed PDF unchanged/backup/restore/restart",
+  "production_server_modified": false,
+  "services_public_path": "/servicios/ on PRINTER-TAB port 8765",
+  "installer_sha256": "b2d71d3b4723ac865da512e756fcd16e661066ea098c551287e23bf9a05960a2"
+}

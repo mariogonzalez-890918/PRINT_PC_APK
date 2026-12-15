@@ -1,4 +1,4 @@
-# PRINTER-TAB 0.9.6-beta.1 · Servicios integrado
+# PRINTER-TAB 0.9.6-beta.2 · Servicios integrado
 
 Publicación de prueba separada. La versión estable continúa en 0.9.5; esta beta no se envía mediante la actualización automática de clientes.
 
@@ -23,7 +23,7 @@ La dirección de la VPN debe pertenecer al propio servidor y tener conectividad.
 
 ## Migrar sin reemplazar el origen
 
-1. En el equipo servidor, instala `PRINTER-TAB-Servidor-0.9.6-beta.1.exe` sobre PRINTER-TAB con el mismo usuario Windows. No restablezcas la cuenta.
+1. En el equipo servidor, instala `PRINTER-TAB-Servidor-0.9.6-beta.2.exe` sobre PRINTER-TAB con el mismo usuario Windows. No restablezcas la cuenta.
 2. Descarga el respaldo final de Servicios y **cierra su EXE del 8090**. Mientras se valida y copia, nadie debe capturar en la versión anterior.
 3. Abre PRINTER-TAB, inicia el servidor y entra en **Inventario → Mantenimientos → Migrar los datos existentes de Servicios** como Superadministrador.
 4. Indica la carpeta original **Datos-ServiciosMiPan**, con `data/servicios.sqlite`, `data/.clave-servidor`, documentos y evidencias. La ruta debe existir en el servidor; no es una ruta del celular. También se admite seleccionar su subcarpeta `data`.
@@ -33,6 +33,18 @@ La dirección de la VPN debe pertenecer al propio servidor y tener conectividad.
 8. Compara registros y abre varias hojas, documentos y evidencias. Prueba un respaldo y su restauración con copias. **Deja cerrado el EXE anterior**: el 8090 queda libre al cerrar aquel proceso; el módulo nuevo no lo ocupa.
 
 El origen se conserva intacto como referencia y recuperación. No se escribe una redirección en 8090 porque ocuparía ese puerto. Por eso los enlaces antiguos de firma/verificación que incluyan `:8090` no pueden abrirse en esa dirección cuando se libera: utiliza el mismo enlace cambiando su origen y agregando `/servicios/`, o vuelve a compartirlo desde el módulo. Los enlaces impresos dentro de PDF firmados no se reescriben.
+
+## Si falta .clave-servidor (corregido en beta.2)
+
+La migración puede encontrar `servicios.sqlite` y no encontrar su archivo de clave. No es un error de contraseña de acceso y no hace falta reemplazar la base actual para recuperar la clave.
+
+1. Cierra el EXE anterior y conserva la misma ruta de datos que seleccionaste.
+2. Abre **Recuperar clave original si falta .clave-servidor**. Selecciona **Buscar en la configuración anterior**, escribe **RECUPERAR CLAVE** y pulsa **Recuperar y verificar clave original**. Se revisan `config.json`, sus copias y una clave que haya quedado en la raíz. Los candidatos se prueban contra la configuración cifrada; las claves incompatibles o ambiguas no se aplican.
+3. Si no hay una clave verificable, selecciona **Recuperar desde un respaldo .gmpportable**. Escribe la ruta de un respaldo de ese mismo servidor que esté guardado en el servidor y su contraseña de respaldo. Esa contraseña puede ser distinta de la contraseña de la cuenta.
+4. El respaldo se verifica y se extrae temporalmente; se compara la identidad de la base y se comprueba que su clave lea los datos cifrados actuales. Solo se recupera el archivo original de clave que faltaba. No se reemplaza `servicios.sqlite`, no se genera una clave nueva ni se sobrescribe una clave existente.
+5. Pulsa de nuevo **Validar y mostrar vista previa** y continúa con **MIGRAR**.
+
+Sin el archivo, la configuración que lo conserve o un respaldo del mismo servidor, no es posible reconstruir la clave a partir de la contraseña de acceso.
 
 ## Equipos y hojas anteriores
 

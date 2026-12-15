@@ -1,4 +1,4 @@
-# Módulo Servicios de PRINTER-TAB 0.9.6-beta.1
+# Módulo Servicios de PRINTER-TAB 0.9.6-beta.2
 
 Esta copia se incorpora en `/servicios/` del puerto 8765; no se ejecuta aparte ni usa el 8090. Ver [migración completa](../docs/SERVICIOS-MIGRACION-BETA.md). Las instrucciones siguientes son la documentación histórica de la aplicación de origen.
 

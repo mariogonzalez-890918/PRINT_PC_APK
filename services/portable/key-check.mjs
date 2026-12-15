@@ -33,7 +33,11 @@ try{
  const target=path.join(home,'data','.clave-servidor');
  const existing=await fs.readFile(target).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
  if(existing&&!existing.equals(key))throw Error('Ya existe otra clave. Se conserva y no se reemplaza.');
+ if(process.argv.includes('--verify-only')){
+  console.log(JSON.stringify({ok:true,checked}));
+ }else{
  if(!existing)await fs.writeFile(target,key,{flag:'wx',mode:0o600});
  console.log('CLAVE ORIGINAL RECUPERADA. Base de datos conservada. Configuraciones cifradas verificadas: '+checked+'.');
  console.log('Ahora abre Printer Tab y selecciona: '+home);
+ }
 }catch(e){console.error('No se aplicó la reparación: '+(/authenticate|auth tag/i.test(String(e.message))?'La clave del respaldo no puede leer la configuración de esta base. Se conservó la información.':e.message));process.exitCode=1;}
