@@ -48,3 +48,5 @@ PRINTER-TAB Windows 7 edition:
 - PDF engine provenance and SHA-256: tools/windows7-components.json.
 
 qrcode 8.2, Lincoln Loop and contributors. BSD-3-Clause, with MIT-licensed QR implementation portions; complete notices in runtime/Lib/site-packages/qrcode-8.2.dist-info/LICENSE. Unmodified pure Python encoder. Project/source: https://github.com/lincolnloop/python-qrcode ; pinned wheel provenance and SHA256: tools/qr-components.json.
+
+Servicios integrado (beta): React, Express, Prisma, PDFKit, Sharp, bcryptjs y demás dependencias conservan sus licencias en maintenance/node_modules. Node 24.24.0: licencia y avisos completos en maintenance/runtime/LICENSE.txt; fuente https://github.com/nodejs/node/tree/v24.24.0 . Fuente de la aplicación integrada y lockfile: services/.

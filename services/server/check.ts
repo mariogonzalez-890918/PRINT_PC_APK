@@ -1,0 +1,11 @@
+import {PrismaClient} from '@prisma/client';
+import sharp from 'sharp';
+import PDFDocument from 'pdfkit';
+import QRCode from 'qrcode';
+import fs from 'node:fs/promises';
+import nodemailer from 'nodemailer';
+import * as tar from 'tar';
+new PrismaClient();new PDFDocument();await QRCode.toBuffer('Package test');await sharp(await fs.readFile('public/logo-grupo-mi-pan.png')).metadata();
+if(!nodemailer.createTransport||!tar.c)throw new Error('Dependencias incompletas');
+await fs.access('dist/index.html');await fs.access('prisma/migrations/202610150001_initial/migration.sql');await fs.access('node_modules/prisma/build/index.js');
+console.log('Paquete Windows: runtime, frontend, Prisma, PDF, QR, Sharp, SMTP y respaldo disponibles.');

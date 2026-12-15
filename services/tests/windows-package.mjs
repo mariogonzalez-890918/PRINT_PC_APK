@@ -1,0 +1,18 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import net from 'node:net';
+import crypto from 'node:crypto';
+import {spawn,spawnSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+import EmbeddedPostgres from 'embedded-postgres';
+if(process.platform!=='win32')throw new Error('Prueba del paquete Windows requiere Windows');
+const out=path.resolve('release/Servidor-GrupoMiPan'),envFile=path.join(out,'.env');
+if(await fs.access(envFile).then(()=>true,()=>false))throw new Error('El paquete ya tiene configuración; no se modifica');
+async function port(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p;}
+const temp=await fs.mkdtemp(path.join(os.tmpdir(),'gmp-exe-')),dbPort=await port(),appPort=await port(),secret=crypto.randomBytes(24).toString('hex');
+const postgres=new EmbeddedPostgres({databaseDir:path.join(temp,'postgres'),port:dbPort,user:'postgres',password:secret,persistent:true,onLog:()=>{},onError:console.error});
+let child,logs='';let failed;
+const env={DATABASE_URL:`postgresql://postgres:${secret}@localhost:${dbPort}/package_test`,APP_URL:`http://localhost:${appPort}`,PORT:String(appPort),NODE_ENV:'test',TRUST_PROXY:'0',DATA_DIR:path.join(temp,'files'),SETTINGS_KEY:crypto.randomBytes(32).toString('hex'),BACKUP_KEY:crypto.randomBytes(32).toString('hex'),ADMIN_SYSTEMS_PASSWORD:crypto.randomBytes(24).toString('hex'),TECH_SUPPORT_PASSWORD:crypto.randomBytes(24).toString('hex')};
+const content=Object.entries(env).map(([k,v])=>`${k}=${JSON.stringify(v)}`).join('\n');
+try{await postgres.initialise();await postgres.start();await postgres.createDatabase('package_test');await fs.writeFile(envFile,content,{flag:'wx',mode:0o600});child=spawn(path.join(out,'Servidor-GrupoMiPan.exe'),[],{cwd:out,windowsHide:true,stdio:['pipe','pipe','pipe']});child.stdout.on('data',b=>logs+=b);child.stderr.on('data',b=>logs+=b);const until=Date.now()+240000;let ready=false;while(Date.now()<until){try{ready=(await fetch(env.APP_URL+'/api/health',{signal:AbortSignal.timeout(2500)})).ok;if(ready)break;}catch{}await new Promise(r=>setTimeout(r,400));}assert.ok(ready,'El servidor exe no arrancó. '+logs);for(const [email,password]of [['sistemas@grupomipan.com',env.ADMIN_SYSTEMS_PASSWORD],['soporte@grupomipan.com',env.TECH_SUPPORT_PASSWORD]]){const response=await fetch(env.APP_URL+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});assert.equal(response.status,200,await response.text());const cookie=response.headers.get('set-cookie').split(';')[0];const me=await fetch(env.APP_URL+'/api/auth/me',{headers:{Cookie:cookie}});const body=await me.json();assert.equal(body.user.email,email);assert.equal(body.user.mustChangePassword,email==='soporte@grupomipan.com');assert.equal(body.user.roleId,email==='sistemas@grupomipan.com'?'ADMIN':'TECH');}assert.equal((await fetch(env.APP_URL+'/')).status,200);assert.equal((await fetch(env.APP_URL+'/logo-grupo-mi-pan.png')).status,200);console.log('PASS EXE: arranque real, migraciones, inicialización segura de ambas cuentas, sesiones, frontend y logo.');}catch(e){failed=e;console.error(e);}finally{if(child){spawnSync('taskkill',['/pid',String(child.pid),'/t','/f'],{windowsHide:true,stdio:'ignore'});await new Promise(r=>setTimeout(r,400));}if(await fs.readFile(envFile,'utf8').catch(()=>null)===content)await fs.unlink(envFile);if(postgres.process?.exitCode!==null)postgres.process=undefined;await postgres.stop().catch(()=>{});await fs.rm(temp,{recursive:true,force:true,maxRetries:10,retryDelay:250});}if(failed)process.exit(1);

@@ -51,16 +51,23 @@ if ($Architecture -eq 'x86') {
     $runtimeSource=Join-Path $cacheRoot 'python-x86'
     $sumatraSource=Join-Path $cacheRoot 'sumatra-x86'
     $packageRoot=Join-Path $cacheRoot 'package-x86'
-    $installerName='PRINTER-TAB-Instalador-0.9.5-x86'
+    $installerName='PRINTER-TAB-Cliente-0.9.6-beta.1-x86'
 } else {
     $runtimeSource=Join-Path $cacheRoot 'python'
     $sumatraSource=Join-Path $cacheRoot 'sumatra'
-    $packageRoot=Join-Path $cacheRoot 'package'
-    $installerName='PRINTER-TAB-Instalador-0.9.5'
+    $packageRoot=Join-Path $cacheRoot 'package-services-beta-final'
+    $installerName='PRINTER-TAB-Servidor-0.9.6-beta.1'
 }
 if (!(Test-Path -LiteralPath (Join-Path $runtimeSource 'python.exe'))) { throw 'Falta el runtime. Para x86 ejecuta tools/prepare_x86.py primero.' }
 New-Item -ItemType Directory -Force -Path $packageRoot,(Join-Path $packageRoot 'runtime'),(Join-Path $packageRoot 'pc'),(Join-Path $packageRoot 'engine') | Out-Null
 Copy-Item -Path "$runtimeSource\*" -Destination "$packageRoot\runtime" -Recurse -Force
+if ($Architecture -eq 'x64') {
+    $servicesStage=Join-Path $cacheRoot 'services-app'
+    if (!(Test-Path -LiteralPath (Join-Path $servicesStage 'runtime\node.exe'))) {throw 'Compila primero el módulo: desde services ejecuta node ../tools/build_services.mjs'}
+    New-Item -ItemType Directory -Force -Path (Join-Path $packageRoot 'maintenance') | Out-Null
+    Copy-Item -LiteralPath (Join-Path $projectRoot 'services\Node-LICENSE.txt') -Destination (Join-Path $servicesStage 'runtime\LICENSE.txt') -Force
+    Copy-Item -Path (Join-Path $servicesStage '*') -Destination (Join-Path $packageRoot 'maintenance') -Recurse -Force
+}
 # Embedded Python adds this explicit directory to sys.path for application modules.
 @('python313.zip','.','..\pc','import site') | Set-Content -LiteralPath "$packageRoot\runtime\python313._pth" -Encoding ascii
 Copy-Item -Path "$projectRoot\pc\*.py","$projectRoot\pc\*.html","$projectRoot\pc\*.css","$projectRoot\pc\*.js","$projectRoot\pc\*.svg","$projectRoot\pc\*.ico","$projectRoot\pc\*.png" -Destination "$packageRoot\pc" -Force
@@ -72,6 +79,20 @@ Copy-Item -LiteralPath "$projectRoot\vendor\newtonsoft-json\LICENSE.md" -Destina
 Copy-Item -LiteralPath (Join-Path $sumatraSource 'COPYING') -Destination "$packageRoot\engine\COPYING" -Force
 Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture",'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',"/reference:$projectRoot\vendor\newtonsoft-json\Newtonsoft.Json.dll","/win32icon:$projectRoot\pc\app.ico","/out:$packageRoot\PRINTER-TAB.exe","$projectRoot\tools\Launcher.cs","$projectRoot\tools\JsonCodec.cs")
 Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture","/out:$packageRoot\UpdateApply.exe","$projectRoot\tools\UpdateApply.cs")
-Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture",'/reference:System.Windows.Forms.dll',"/out:$packageRoot\RecoveryApply.exe","$projectRoot\tools\RecoveryApply.cs")
+$recoveryCache=Join-Path $cacheRoot 'downloads\recovery-stable'
+$recoveryStable=Join-Path $recoveryCache 'RecoveryApply.exe'
+if (!(Test-Path -LiteralPath $recoveryStable)) {
+    New-Item -ItemType Directory -Force -Path $recoveryCache | Out-Null
+    $recoveryArchive=Join-Path $cacheRoot 'downloads\Componente-Recuperacion-0.9.5.zip'
+    Invoke-WebRequest 'https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/download/v0.9.6-beta.1/Componente-Recuperacion-0.9.5.zip' -OutFile $recoveryArchive
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $recoveryZip=[IO.Compression.ZipFile]::OpenRead($recoveryArchive)
+    try {
+        if ($recoveryZip.Entries.Count -ne 1 -or $recoveryZip.Entries[0].FullName -ne 'RecoveryApply.exe' -or $recoveryZip.Entries[0].Length -ne 15360) {throw 'Paquete de recuperación inválido'}
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($recoveryZip.Entries[0],$recoveryStable,$false)
+    } finally {$recoveryZip.Dispose()}
+}
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $recoveryStable).Hash -ne '71F49A7455A43010A0D4CDE131DF2B9381B7196C6F9D164552EE49496FC48322') {throw 'El componente estable de recuperación no coincide.'}
+Copy-Item -LiteralPath $recoveryStable -Destination "$packageRoot\RecoveryApply.exe" -Force
 Run-Checked "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" @('/Q',"/DTargetArch=$Architecture","$projectRoot\tools\installer.iss")
 Get-FileHash -Algorithm SHA256 -LiteralPath "$distRoot\PRINTER-TAB-Android-0.6.5.apk","$distRoot\$installerName.exe" | Format-List

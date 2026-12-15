@@ -10,3 +10,10 @@ password.txt
 .env.*
 data/
 secrets/
+
+services/node_modules/
+services/tmp/
+services/dist-server/
+services/.env*
+services/portable/initial-accounts.json
+services/output/

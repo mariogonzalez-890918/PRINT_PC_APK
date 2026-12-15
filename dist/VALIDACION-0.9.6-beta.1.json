@@ -1,0 +1,21 @@
+{
+  "version": "0.9.6-beta.1",
+  "channel": "beta",
+  "stable_unchanged": "0.9.5",
+  "python_tests": {
+    "passed": 201
+  },
+  "services_node_tests": {
+    "passed": 26
+  },
+  "native_recovery_test": "passed",
+  "packaged_module_integration": "passed: migration/login/CSRF/asset matching/history/signed PDF unchanged/backup/restore/restart",
+  "production_server_modified": false,
+  "8090": "not used by integrated module; requires stopping old server",
+  "limits": [
+    "physical server migration pending",
+    "real LAN/VPN/device validation pending",
+    "additional Windows versions pending"
+  ],
+  "installer_sha256": "271d84ac634c17f13581ce68d5f324758966f45565bedd3048a790a54c04cd7c"
+}

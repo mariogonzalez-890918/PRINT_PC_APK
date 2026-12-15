@@ -3,15 +3,16 @@
 #endif
 #if TargetArch == "x86"
   #define PackagePath "..\.build\package-x86"
-  #define InstallerName "PRINTER-TAB-Instalador-0.9.5-x86"
+  #define InstallerName "PRINTER-TAB-Cliente-0.9.6-beta.1-x86"
 #else
-  #define PackagePath "..\.build\package"
-  #define InstallerName "PRINTER-TAB-Instalador-0.9.5"
+  #define PackagePath "..\.build\package-services-beta-final"
+  #define InstallerName "PRINTER-TAB-Servidor-0.9.6-beta.1"
 #endif
 [Setup]
 AppId={{35063ED7-9DB3-45CD-BE74-BFAF9F15BBE9}
 AppName=PRINTER-TAB
-AppVersion=0.9.5
+AppVersion=0.9.6
+AppVerName=PRINTER-TAB 0.9.6-beta.1 (Servicios integrado)
 MinVersion=10.0
 AppPublisher=Área de TI GMP
 DefaultDirName={localappdata}\Programs\PRINTER-TAB
@@ -25,7 +26,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 #endif
 OutputDir=..\dist
 OutputBaseFilename={#InstallerName}
-Compression=lzma2
+Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
 SetupIconFile=..\pc\app.ico
@@ -44,6 +45,7 @@ Name: "startupagent"; Description: "Iniciar el agente de impresión al entrar a 
 [Files]
 Source: "{#PackagePath}\RecoveryApply.exe"; Flags: dontcopy
 Source: "{#PackagePath}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\docs\SERVICIOS-MIGRACION-BETA.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 

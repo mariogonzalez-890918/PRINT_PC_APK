@@ -1,0 +1,2789 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Gestión de Servicios de Sistemas · Grupo Mi Pan",
+    "version": "1.0.0",
+    "description": "API del mismo origen. Inicia sesión y obtén /auth/me para recibir csrf. Las mutaciones autenticadas requieren X-CSRF-Token. Roles ADMIN, TECH y AUDITOR; TECH solo accede a sus registros. Errores JSON {error:string}. No guardes tokens de firma en logs."
+  },
+  "servers": [
+    {
+      "url": "/api"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sid"
+      }
+    },
+    "schemas": {
+      "ServiceInput": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "startTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "endTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "typeId": {
+            "type": "string"
+          },
+          "assetId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requester": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "requesterEmail": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "area": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "ticket": {
+            "default": "",
+            "type": "string",
+            "maxLength": 100
+          },
+          "ticketId": {
+            "default": "",
+            "type": "string",
+            "maxLength": 100
+          },
+          "ticketUrl": {
+            "default": "",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": ""
+              },
+              {
+                "type": "string",
+                "format": "uri"
+              }
+            ]
+          },
+          "status": {
+            "default": "BORRADOR",
+            "type": "string",
+            "enum": [
+              "BORRADOR",
+              "EN_ATENCION",
+              "PENDIENTE_REFACCION",
+              "PENDIENTE_PROVEEDOR",
+              "PENDIENTE_USUARIO",
+              "PENDIENTE_FIRMA",
+              "CANCELADO"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "equipmentType": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "equipmentName": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "inventory": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "brand": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "model": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "serial": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "responsible": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "location": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "before": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "after": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "oldLocation": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "newLocation": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "handover": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "receiver": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "power": {
+                "default": false,
+                "type": "boolean"
+              },
+              "network": {
+                "default": false,
+                "type": "boolean"
+              },
+              "peripherals": {
+                "default": false,
+                "type": "boolean"
+              },
+              "functional": {
+                "default": false,
+                "type": "boolean"
+              },
+              "moveNotes": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "reason": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "userReport": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "diagnosis": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "tests": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "result": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "observations": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "pending": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "recommendations": {
+                "default": "",
+                "type": "string",
+                "maxLength": 12000
+              },
+              "pendingAcknowledged": {
+                "default": false,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "equipmentType",
+              "equipmentName",
+              "inventory",
+              "brand",
+              "model",
+              "serial",
+              "responsible",
+              "location",
+              "before",
+              "after",
+              "oldLocation",
+              "newLocation",
+              "handover",
+              "receiver",
+              "power",
+              "network",
+              "peripherals",
+              "functional",
+              "moveNotes",
+              "reason",
+              "userReport",
+              "diagnosis",
+              "tests",
+              "result",
+              "observations",
+              "pending",
+              "recommendations",
+              "pendingAcknowledged"
+            ],
+            "additionalProperties": false
+          },
+          "actions": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                },
+                "minutes": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "description"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "materials": {
+            "default": [],
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "quantity": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "description",
+                "quantity"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "serviceDate",
+          "startTime",
+          "endTime",
+          "branchId",
+          "typeId",
+          "requester",
+          "requesterEmail",
+          "area",
+          "ticket",
+          "ticketId",
+          "ticketUrl",
+          "status",
+          "details",
+          "actions",
+          "materials"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "summary": "Iniciar sesión",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email",
+                  "password"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "summary": "Sesión y token CSRF",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Cerrar sesión",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/auth/password": {
+      "post": {
+        "summary": "Cambiar contraseña",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "current": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 4
+                  }
+                },
+                "required": [
+                  "current",
+                  "password"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/recover": {
+      "post": {
+        "summary": "Solicitar recuperación",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/reset": {
+      "post": {
+        "summary": "Consumir recuperación",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 4
+                  }
+                },
+                "required": [
+                  "token",
+                  "password"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/verification": {
+      "post": {
+        "summary": "Enviar verificación",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/auth/verify": {
+      "post": {
+        "summary": "Verificar correo",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalogs": {
+      "get": {
+        "summary": "Sucursales, técnicos y tipos",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "summary": "Indicadores sujetos a permisos",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/services": {
+      "get": {
+        "summary": "Buscar servicios con paginación",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "branch",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "technician",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Crear servicio",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/services/report.csv": {
+      "get": {
+        "summary": "Exportar servicios CSV",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/services/report.pdf": {
+      "get": {
+        "summary": "Exportar servicios PDF",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/services/{id}": {
+      "get": {
+        "summary": "Detalle y versiones",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      },
+      "put": {
+        "summary": "Actualizar versión no firmada",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/services/{id}/correction": {
+      "post": {
+        "summary": "Abrir corrección auditada",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/services/{id}/signature-request": {
+      "post": {
+        "summary": "Emitir enlace criptográfico y QR",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/services/{id}/revoke/{requestId}": {
+      "post": {
+        "summary": "Revocar solicitud",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/services/{id}/evidence": {
+      "post": {
+        "summary": "Subir evidencia PNG, JPEG o PDF (10 MB)",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/services/{id}/evidence/{evidenceId}": {
+      "get": {
+        "summary": "Descargar evidencia autorizada",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "evidenceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/services/{id}/documents/{versionId}": {
+      "get": {
+        "summary": "Descargar PDF con hash verificado",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/public/sign/{token}": {
+      "get": {
+        "summary": "Resumen público por token",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Consumir firma única",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 5
+                  },
+                  "accepted": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "png": {
+                    "type": "string",
+                    "description": "PNG data URL"
+                  },
+                  "vectors": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "accepted",
+                  "png",
+                  "vectors"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/sign/{token}/document": {
+      "get": {
+        "summary": "Documento por token firmado vigente",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/public/verify/{token}": {
+      "get": {
+        "summary": "Verificación sin datos personales",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/audit": {
+      "get": {
+        "summary": "Auditoría paginada",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "summary": "Listar usuarios",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Crear usuario",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "roleId": {
+                    "enum": [
+                      "ADMIN",
+                      "TECH",
+                      "AUDITOR"
+                    ]
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 4
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/{id}": {
+      "put": {
+        "summary": "Editar usuario",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "roleId": {
+                    "enum": [
+                      "ADMIN",
+                      "TECH",
+                      "AUDITOR"
+                    ]
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 4,
+                    "description": "Opcional; si se informa exige cambio al acceder"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/branches": {
+      "post": {
+        "summary": "Crear sucursal",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/branches/{id}": {
+      "put": {
+        "summary": "Editar o desactivar sucursal",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/assets": {
+      "get": {
+        "summary": "Listar equipos",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Crear equipo",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "inventory": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "branchId": {
+                    "type": "string"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/assets/{id}": {
+      "put": {
+        "summary": "Editar equipo",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "inventory": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "branchId": {
+                    "type": "string"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/settings": {
+      "get": {
+        "summary": "Configuración sin secretos",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      },
+      "put": {
+        "summary": "Cambiar texto y destinatarios",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "acceptance": {
+                    "type": "string",
+                    "minLength": 30
+                  },
+                  "recipients": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "type": "string",
+                      "format": "email"
+                    }
+                  },
+                  "ticketPattern": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/smtp": {
+      "put": {
+        "summary": "Configurar SMTP cifrado",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "host": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "type": "integer"
+                  },
+                  "secure": {
+                    "type": "boolean"
+                  },
+                  "user": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Vacío conserva contraseña previa"
+                  },
+                  "from": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/smtp/test": {
+      "post": {
+        "summary": "Probar SMTP",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "send": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "send"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/emails": {
+      "get": {
+        "summary": "Últimos 200 envíos e intentos",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/admin/emails/{id}/retry": {
+      "post": {
+        "summary": "Reintentar destinatario con fallo",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/admin/logo": {
+      "put": {
+        "summary": "Configurar logo PNG",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "logo": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "logo"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/backup": {
+      "post": {
+        "summary": "Descargar respaldo cifrado completo",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Disponibilidad y conexión PostgreSQL",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/zoho/config": {
+      "get": {
+        "summary": "Configuración OAuth sin secretos",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      },
+      "put": {
+        "summary": "Configurar refresh token OAuth cifrado",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "region": {
+                    "enum": [
+                      "US",
+                      "EU",
+                      "IN",
+                      "AU"
+                    ]
+                  },
+                  "organizationId": {
+                    "type": "string"
+                  },
+                  "clientId": {
+                    "type": "string"
+                  },
+                  "clientSecret": {
+                    "type": "string"
+                  },
+                  "refreshToken": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/zoho/services/{id}/attach/{versionId}": {
+      "post": {
+        "summary": "Asociar explícitamente PDF firmado al ticket",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        }
+      }
+    },
+    "/zoho/attempts/{versionId}/clear": {
+      "post": {
+        "summary": "Autorizar reintento tras comprobar Zoho",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado correcto"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Permiso o CSRF inválido"
+          },
+          "409": {
+            "description": "Conflicto de versión / operación duplicada"
+          },
+          "410": {
+            "description": "Token vencido, consumido o revocado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmedNotAttached": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "required": [
+                  "confirmedNotAttached"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

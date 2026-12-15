@@ -1,0 +1,22 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const {startSetup,validateAccess}=require('../scripts/setup-server.cjs');
+async function fixture(verify=async()=>({ok:true}),realPortCheck=false){const root=await fs.mkdtemp(path.join(os.tmpdir(),'gmp-origin-'));const logs=[];let server;const ready=await new Promise(r=>{server=startSetup({root,verifyDatabase:verify,log:e=>logs.push(e),onReady:r,...(realPortCheck?{}:{checkAvailablePort:async()=>{}})});});const page=await (await fetch(ready.url)).text();const csrf=page.match(/name="_csrf" value="([^"]+)"/)[1];return {root,logs,server,ready,csrf,async close(){await new Promise(r=>server.close(r));await fs.rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:100});}};}
+const form=f=>new URLSearchParams({_csrf:f.csrf,host:'localhost',dbport:'5432',database:'servicios',dbuser:'servicios',dbpassword:'contraseña-sintetica',environment:'development',port:'3000',url:'http://localhost:3000',backup:'clave-sintetica-de-prueba'});
+const submit=(f,body=form(f),headers={})=>fetch(f.ready.url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Origin:new URL(f.ready.url).origin,...headers},body});
+test('guardar acepta Origin localhost y 127.0.0.1 en el puerto temporal real',async()=>{
+ for(const host of ['localhost','127.0.0.1']){const f=await fixture();try{const response=await submit(f,form(f),{Origin:`http://${host}:${f.ready.port}`});assert.equal(response.status,200,await response.text());const saved=await fs.readFile(path.join(f.root,'.env'),'utf8');assert.match(saved,/PORT="3000"/);assert.match(saved,/ALLOWED_ORIGINS="http:\/\/localhost:3000,http:\/\/127.0.0.1:3000"/);assert.ok(!JSON.stringify(f.logs).includes('contraseña-sintetica'));}finally{await f.close();}}
+});
+test('rechaza origen ajeno, nulo o puerto equivocado y conserva CSRF',async()=>{
+ const f=await fixture();try{for(const Origin of ['https://evil.example','null',`http://localhost:${f.ready.port===3000?3001:3000}`])assert.equal((await submit(f,form(f),{Origin})).status,403);const b=form(f);b.set('_csrf','incorrecto');const r=await submit(f,b);assert.equal(r.status,403);assert.match(await r.text(),/CSRF/);await assert.rejects(fs.access(path.join(f.root,'.env')));assert.ok(f.logs.some(e=>e.code==='SETUP_ORIGIN_INVALID'));}finally{await f.close();}
+});
+test('Origin ausente requiere Referer del mismo configurador y token CSRF',async()=>{const f=await fixture();try{const b=form(f);const r=await fetch(f.ready.url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Referer:f.ready.url},body:b});assert.equal(r.status,200);}finally{await f.close();}});
+test('un fallo PostgreSQL no guarda configuración ni expone credenciales',async()=>{const f=await fixture(async()=>({ok:false,code:'28P01'}));try{const r=await submit(f);assert.equal(r.status,400);assert.match(await r.text(),/28P01/);await assert.rejects(fs.access(path.join(f.root,'.env')));assert.ok(!JSON.stringify(f.logs).includes('contraseña-sintetica'));}finally{await f.close();}});
+test('configuración existente no se sobrescribe',async()=>{const f=await fixture();try{await fs.writeFile(path.join(f.root,'.env'),'EXISTING=unchanged');const r=await submit(f);assert.equal(r.status,409);assert.equal(await fs.readFile(path.join(f.root,'.env'),'utf8'),'EXISTING=unchanged');}finally{await f.close();}});
+test('URL y puerto local deben coincidir; HTTPS público puede usar proxy 443 a 3000',()=>{
+ assert.throws(()=>validateAccess({environment:'development',port:'3001',url:'http://localhost:3000'}),e=>e.code==='APP_PORT_MISMATCH');
+ assert.throws(()=>validateAccess({environment:'production',url:'http://localhost:3000',origins:'http://localhost:3000'}),e=>e.code==='HTTPS_REQUIRED');
+ assert.throws(()=>validateAccess({environment:'production',url:'https://servicios.example'}),e=>e.code==='ORIGINS_REQUIRED');
+ assert.equal(validateAccess({environment:'production',port:'3000',url:'https://servicios.example',origins:'https://servicios.example'}).port,3000);
+});
+
+test('rechaza un puerto ocupado antes de guardar',async()=>{const f=await fixture(undefined,true);try{const b=form(f);b.set('port',String(f.ready.port));b.set('url',`http://127.0.0.1:${f.ready.port}`);const r=await submit(f,b);assert.equal(r.status,409);assert.ok(f.logs.some(e=>e.code==='APP_PORT_IN_USE'));await assert.rejects(fs.access(path.join(f.root,'.env')));}finally{await f.close();}});

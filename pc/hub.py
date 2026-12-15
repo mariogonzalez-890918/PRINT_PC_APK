@@ -73,6 +73,8 @@ class Service:
         initialize_updates(self)
         from ti_inventory import Inventory
         self.ti = Inventory(self)
+        from service_bridge import initialize as initialize_service_bridge
+        initialize_service_bridge(self)
 
     @contextmanager
     def db(self):
@@ -511,10 +513,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         self.dispatch('POST')
+    def do_PUT(self):self.dispatch('PUT')
+    def do_PATCH(self):self.dispatch('PATCH')
+    def do_DELETE(self):self.dispatch('DELETE')
+    def do_HEAD(self):self.dispatch('HEAD')
 
     def dispatch(self, method):
         try:
             path=urllib.parse.urlsplit(self.path).path
+            if path=='/servicios' or path.startswith('/servicios/'):
+                from services_proxy import proxy
+                proxy(self,method);return
             with self.service.request_gate.enter(write=method=='POST' and path=='/api/admin/backup-restore'):
                 self.route(method,path)
         except Busy as e:
@@ -535,6 +544,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.qr_connect_sources=''
         self._json_body=None
         self.principal=None
+        if path.startswith('/api/service-bridge/'):
+            from service_bridge import external_route
+            external_route(self,method,path);return
         if path.startswith('/api/admin/'):
             from access_control import authorize
             authorize(self,method,path)
@@ -548,7 +560,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'0.9.5','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'0.9.6-beta.1','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
         if method=='POST' and path in ('/api/admin/backup-preview','/api/admin/backup-restore'):
             if self.principal['role']!='administrador':raise PermissionError('Solo Superadministrador puede restaurar respaldos.')
@@ -585,6 +597,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             content=public_page(s.ti,path[3:])
             self.respond(content if content else b'Ficha no disponible.',status=200 if content else 404,mime='text/html')
             return
+        if method=='GET' and path=='/ti_services.js':
+            self.respond((Path(__file__).parent/'ti_services.js').read_bytes(),mime='text/javascript');return
         if method=='GET' and path=='/ti_detection.js':
             self.respond((Path(__file__).parent/'ti_detection.js').read_bytes(),mime='text/javascript');return
         if method=='GET' and path in ('/ti','/ti.js','/ti.css','/ti-public.js','/ti_extras.js','/ti_users.js'):
@@ -873,7 +887,14 @@ def run(home, port=8765, interactive=True):
     if interactive:
         import webbrowser
         webbrowser.open(f'http://localhost:{port}')
-    server.serve_forever()
+    from unified_services import manager,public_urls
+    ctl=manager(s)
+    class OriginContext:pass
+    ctx=OriginContext();ctx.server=server
+    try:ctl.start(public_urls(ctx))
+    except Exception as e:print('Servicios pendiente:',str(e))
+    try:server.serve_forever()
+    finally:ctl.stop();server.server_close()
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()

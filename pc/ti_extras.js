@@ -13,9 +13,9 @@ function updateSelection(){
 async function deleteSelectedAssets(){
  if(!currentUser.can_delete||!selected.size||labelsBusy||selectionBusy)return;
  const ids=[...selected.keys()],sample=[...selected.values()].slice(0,5).map(a=>a.sku).join('\n');
- if(!confirm('¿Eliminar '+ids.length+' activo(s) seleccionado(s)?\n'+sample+(ids.length>5?'\n…':'')+'\n\nSe eliminarán historial y mantenimientos. Sus QR quedarán suspendidos para poder reasignarlos. No se puede deshacer desde esta pantalla. No se requiere motivo.'))return;
+ if(!confirm('¿Eliminar '+ids.length+' activo(s) seleccionado(s)?\n'+sample+(ids.length>5?'\n…':'')+'\n\nLos equipos vinculados a Mantenimientos quedarán de baja y conservarán su historial. Los demás se eliminan con su historial y mantenimientos, como en la edición anterior. Sus QR quedarán suspendidos.'))return;
  selectionBusy=true;updateSelection();
- try{const result=await request('delete',{ids,confirm:true});page=1;await loadCatalogs();await refresh();notify(result.deleted+' activo(s) eliminado(s).');}
+ try{const result=await request('delete',{ids,confirm:true});page=1;await loadCatalogs();await refresh();notify(result.deleted+' activo(s) eliminado(s); '+(result.archived||0)+' equipo(s) vinculado(s) archivado(s) como baja, conservando su historial.');}
  finally{selectionBusy=false;updateSelection();}
 }
 function clearSelected(){selectionEpoch++;selected.clear();selectedScope='';updateSelection();}
@@ -114,7 +114,7 @@ function assetStatusControls(a,body){
  if(!currentUser.can_edit_inventory)return;const box=node('div',undefined,'actions');
  if(a.state!=='Baja')for(const value of ['Activo','Inactivo']){const b=node('button','Marcar '+value,'secondary');b.disabled=a.state===value||(value==='Activo'&&!currentUser.can_activate);b.onclick=run(async()=>{await request('asset-status',{id:a.id,version:a.version,state:value});await openDetail(a.id);await refresh();notify('Estado del equipo actualizado.');});box.append(b);}
  if(currentUser.can_activate){const free=node('button','Liberar QR para otra asignación','secondary');free.onclick=run(async()=>{if(!confirm('¿Desvincular los QR de este equipo? Quedarán suspendidos y libres para otra asignación autorizada. El equipo se conserva.'))return;const r=await request('qr-release',{id:a.id,version:a.version});await openDetail(a.id);notify(r.released+' QR liberado(s). Reimprime el ID patrimonial cuando los asignes a otro activo.');});box.append(free);}
- if(currentUser.can_delete){const del=node('button','Eliminar equipo y liberar QR','danger');del.onclick=run(async()=>{if(!confirm('¿Eliminar este equipo? Sus QR quedarán suspendidos y libres para volver a asignarlos con autorización.'))return;await request('delete',{ids:[a.id],confirm:true});$('detail').close();await refresh();notify('Equipo eliminado; sus QR quedan libres para reasignación autorizada.');});box.append(del);}body.append(box);
+ if(currentUser.can_delete){const del=node('button','Eliminar equipo y liberar QR','danger');del.onclick=run(async()=>{if(!confirm('¿Quitar este equipo? Si está vinculado a Mantenimientos se archivará como baja sin borrar su historial. Sus QR quedarán suspendidos.'))return;await request('delete',{ids:[a.id],confirm:true});$('detail').close();await refresh();notify('Operación registrada. Los equipos vinculados se conservan como baja, con su historial.');});box.append(del);}body.append(box);
 }
 
 async function printLabelBatch(){

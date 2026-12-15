@@ -1,5 +1,7 @@
 # PRINTER-TAB
 
+**Beta separada 0.9.6-beta.1:** Servicios completo dentro de PRINTER-TAB y migración verificada del 8090. [Instrucciones y límites de la beta](docs/SERVICIOS-MIGRACION-BETA.md). La versión estable sigue en 0.9.5.
+
 **APK Android 0.6.5:** [Descargar actualización](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/download/android-v0.6.5/PRINTER-TAB-Android-0.6.5.apk). Servidor y clientes Windows estables: [0.9.5](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/tag/v0.9.5).
 
 ### Leer etiquetas existentes desde la APK

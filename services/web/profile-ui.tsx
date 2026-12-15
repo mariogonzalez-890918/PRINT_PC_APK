@@ -1,0 +1,12 @@
+import React,{useEffect,useState} from 'react';
+export function MySignature({api,act,notice,user}:any){
+ const [saved,setSaved]=useState<any>(null),[image,setImage]=useState(''),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false);
+ useEffect(()=>{void act(async()=>{const r=await api('/profile/signature');setSaved(r.signature);});},[]);
+ return <section className="card narrow"><p className="eyebrow">FIRMA PERSONAL DEL TÉCNICO</p><h2>Mi firma de técnico</h2><p><strong>{user.name}</strong><br/>{user.email}</p><p>Carga una imagen recortada de tu firma. Usa PNG o JPG, con tinta oscura sobre fondo blanco o transparente. Al preparar cada hoja confirmarás que autorizas usarla en ese servicio.</p>
+  <div className="signature-preview"><span>{image?'Vista previa de la nueva firma':saved?'Tu firma guardada':'Todavía no has cargado tu firma'}</span>{(image||saved?.image)&&<img src={image||saved.image} alt="Vista previa de mi firma personal"/>}</div>
+  <label className="field"><span>Seleccionar mi firma (PNG o JPG, máximo 1 MB)</span><input type="file" accept="image/png,image/jpeg" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(!f)return;void act(async()=>{if(!['image/png','image/jpeg'].includes(f.type)||f.size>1000000)throw new Error('Selecciona una imagen PNG o JPG de hasta 1 MB');const value=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('No se pudo leer la imagen'));reader.readAsDataURL(f);});setImage(value);setConfirmed(false);});}}/></label>
+  <label className="accept"><input type="checkbox" disabled={!image||busy} checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/><span>Confirmo que esta es mi propia firma y autorizo guardarla para las hojas de servicio que yo atienda.</span></label>
+  <button className="primary" disabled={!image||!confirmed||busy} onClick={()=>{setBusy(true);void act(async()=>{const r=await api('/profile/signature','PUT',{image,confirmed});setSaved(r.signature);setImage('');setConfirmed(false);notice('Tu firma se guardó. Ya puedes autorizarla desde tu hoja de servicio.');}).finally(()=>setBusy(false));}}>{busy?'Guardando…':saved?'Actualizar mi firma':'Guardar mi firma'}</button>
+  <p className="hint">La firma se guarda cifrada. Actualizarla se aplica a futuras versiones autorizadas; las hojas ya firmadas conservan sus firmas originales.</p>
+ </section>;
+}

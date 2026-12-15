@@ -1,0 +1,215 @@
+generator client {
+ provider = "prisma-client-js"
+ output = "../tmp/portable-generated"
+}
+datasource db {
+ provider = "sqlite"
+ url = env("DATABASE_URL")
+}
+model Role {
+ id String @id
+ name String
+ permissions Permission[]
+ users User[]
+}
+model Permission {
+ id String @id
+ roles Role[]
+}
+model User {
+ id String @id @default(uuid())
+ email String @unique
+ name String
+ passwordHash String
+ roleId String
+ role Role @relation(fields:[roleId],references:[id])
+ active Boolean @default(true)
+ mustChangePassword Boolean @default(true)
+ verifiedAt DateTime?
+ lastLogin DateTime?
+ failures Int @default(0)
+ lockedUntil DateTime?
+ sessions Session[]
+ services ServiceOrder[]
+ tokens AccountToken[]
+}
+model Session {
+ id String @id
+ userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ csrf String
+ expiresAt DateTime
+ @@index([expiresAt])
+}
+model AccountToken {
+ id String @id
+ userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ purpose String
+ expiresAt DateTime
+}
+model Branch {
+ id String @id @default(uuid())
+ name String @unique
+ active Boolean @default(true)
+ services ServiceOrder[]
+ assets Asset[]
+}
+model ServiceType {
+ id String @id
+ name String
+ services ServiceOrder[]
+}
+model Asset {
+ id String @id @default(uuid())
+ inventory String @unique
+ name String
+ details Json
+ branchId String
+ branch Branch @relation(fields:[branchId],references:[id])
+ active Boolean @default(true)
+ services ServiceOrder[]
+}
+model FolioCounter {
+ year Int @id
+ value Int
+}
+model ServiceOrder {
+ id String @id @default(uuid())
+ folio String @unique
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ serviceDate String
+ startTime String
+ endTime String
+ branchId String
+ branch Branch @relation(fields:[branchId],references:[id])
+ technicianId String
+ technician User @relation(fields:[technicianId],references:[id])
+ typeId String
+ type ServiceType @relation(fields:[typeId],references:[id])
+ assetId String?
+ asset Asset? @relation(fields:[assetId],references:[id])
+ requester String
+ requesterEmail String
+ area String
+ ticket String
+ ticketId String
+ ticketUrl String
+ status String @default("BORRADOR")
+ revision Int @default(1)
+ details Json
+ actions ServiceAction[]
+ materials ServiceMaterial[]
+ evidence ServiceEvidence[]
+ requests SignatureRequest[]
+ versions DocumentVersion[]
+ @@index([technicianId,createdAt])
+ @@index([branchId,status])
+ @@index([ticket])
+}
+model ServiceAction {
+ id String @id @default(uuid())
+ serviceId String
+ service ServiceOrder @relation(fields:[serviceId],references:[id],onDelete:Cascade)
+ description String
+ minutes Int?
+}
+model ServiceMaterial {
+ id String @id @default(uuid())
+ serviceId String
+ service ServiceOrder @relation(fields:[serviceId],references:[id],onDelete:Cascade)
+ description String
+ quantity Float
+}
+model ServiceEvidence {
+ id String @id @default(uuid())
+ serviceId String
+ service ServiceOrder @relation(fields:[serviceId],references:[id])
+ name String
+ mime String
+ path String @unique
+ sha256 String
+ createdAt DateTime @default(now())
+}
+model SignatureRequest {
+ id String @id @default(uuid())
+ tokenHash String @unique
+ serviceId String
+ service ServiceOrder @relation(fields:[serviceId],references:[id])
+ versionId String
+ version DocumentVersion @relation(fields:[versionId],references:[id])
+ expiresAt DateTime
+ revokedAt DateTime?
+ usedAt DateTime?
+ createdAt DateTime @default(now())
+ signature Signature?
+ @@index([serviceId])
+}
+model Signature {
+ id String @id @default(uuid())
+ requestId String @unique
+ request SignatureRequest @relation(fields:[requestId],references:[id])
+ versionId String @unique
+ version DocumentVersion @relation(fields:[versionId],references:[id])
+ signer String
+ acceptance String
+ image Bytes
+ vectors Json
+ signedAt DateTime @default(now())
+}
+model DocumentVersion {
+ id String @id @default(uuid())
+ serviceId String
+ service ServiceOrder @relation(fields:[serviceId],references:[id])
+ revision Int
+ snapshot Json
+ snapshotHash String
+ verificationHash String @unique
+ pdfPath String? @unique
+ pdfHash String?
+ state String @default("PENDIENTE")
+ error String?
+ lockedAt DateTime?
+ createdAt DateTime @default(now())
+ signature Signature?
+ requests SignatureRequest[]
+ emails EmailNotification[]
+ @@unique([serviceId,revision])
+}
+model EmailNotification {
+ id String @id @default(uuid())
+ versionId String
+ version DocumentVersion @relation(fields:[versionId],references:[id])
+ recipient String
+ status String @default("PENDIENTE")
+ attempts Int @default(0)
+ nextAttempt DateTime @default(now())
+ lockedAt DateTime?
+ lastAttempt DateTime?
+ acceptedAt DateTime?
+ messageId String?
+ error String?
+ history Json @default("[]")
+ @@unique([versionId,recipient])
+ @@index([status,nextAttempt])
+}
+model AuditLog {
+ id String @id @default(uuid())
+ at DateTime @default(now())
+ actor String
+ action String
+ entity String
+ details Json
+ @@index([at])
+}
+model AppSetting {
+ key String @id
+ value Json
+}
+model ZohoIntegration {
+ id String @id @default("default")
+ enabled Boolean @default(false)
+ organizationId String?
+ configuration Json
+}

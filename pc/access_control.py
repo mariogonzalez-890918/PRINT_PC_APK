@@ -88,8 +88,8 @@ def authorize(handler,method,path):
     if role=='administrador':return user
     if method=='GET' and path=='/api/admin/me':return user
     if role in ('sistemas','administrador_ti') and method=='POST' and path=='/api/admin/quick-assignment':return user
-    reads={'/api/admin/ti/'+p for p in ('catalogs','assets','selection','asset','reports','export.xlsx','audits','peripheral-preview')}
-    reads.update(('/api/admin/inventory','/api/admin/inventory.xlsx'))
+    reads={'/api/admin/ti/'+p for p in ('catalogs','assets','selection','asset','reports','export.xlsx','audits','peripheral-preview','service-bridge','service-history')}
+    reads.update(('/api/admin/inventory','/api/admin/inventory.xlsx','/api/admin/ti/services-status'))
     if method=='GET' and path in reads:return user
     if role=='auditor':reject(handler,'El perfil Auditor solo puede consultar el inventario y sus reportes.')
     if method=='GET' and path in ('/api/admin/state','/api/admin/updates','/api/admin/network-addresses','/api/admin/ti/qr-settings','/api/admin/ti/import-template.xlsx'):return user

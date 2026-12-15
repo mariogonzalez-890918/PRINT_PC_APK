@@ -19,11 +19,21 @@ def delete(store,body,actor):
     ids=body.get('ids')
     if body.get('confirm') is not True:raise ValueError('Confirma la eliminación de los activos seleccionados.')
     if not isinstance(ids,list) or not 1<=len(ids)<=50000 or not all(isinstance(i,str) and len(i)==36 for i in ids):raise ValueError('Selecciona entre 1 y 50,000 activos.')
-    ids=list(dict.fromkeys(ids));stamp=now()
+    ids=list(dict.fromkeys(ids));stamp=now();archived=0
     with store.db() as db:
         assets=[store.row(db,ident) for ident in ids]
         for asset in assets:
             ident=asset['id']
+            # Linked units are archived, never physically removed with their history.
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ti_service_links'").fetchone() and db.execute('SELECT 1 FROM ti_service_links WHERE asset_id=?',(ident,)).fetchone():
+                from ti_qr_lifecycle import suspend
+                suspend(db,ident,actor)
+                db.execute("UPDATE ti_assets SET state='Baja',retired_at=?,updated_at=?,version=version+1 WHERE id=?",(stamp,stamp,ident))
+                db.execute('UPDATE ti_service_links SET archived=1 WHERE asset_id=?',(ident,))
+                db.execute('INSERT OR IGNORE INTO ti_deletions VALUES(?,?,?,?)',(ident,asset['sku'],stamp,actor))
+                store.event(db,ident,'Baja','Equipo vinculado archivado; se conservan mantenimiento, movimientos e identificación.',actor,asset,store.row(db,ident))
+                archived+=1
+                continue
             for source in db.execute('SELECT device FROM ti_audit_links WHERE asset_id=?',(ident,)).fetchall():
                 db.execute('INSERT OR REPLACE INTO ti_excluded_sources(device,deleted_at,actor,asset_name,sku) VALUES(?,?,?,?,?)',(source['device'],stamp,actor,asset['description'],asset['sku']))
             # Keep original device audits/print permissions; remove this asset and its dependents.
@@ -33,7 +43,7 @@ def delete(store,body,actor):
                 db.execute('DELETE FROM '+table+' WHERE asset_id=?',(ident,))
             db.execute('INSERT INTO ti_deletions VALUES(?,?,?,?)',(ident,asset['sku'],stamp,actor))
             db.execute('DELETE FROM ti_assets WHERE id=?',(ident,))
-    return {'deleted':len(ids)}
+    return dict(deleted=len(ids)-archived,archived=archived) if archived else {'deleted':len(ids)}
 
 def excluded(store,query=''):
     if not isinstance(query,str) or len(query)>200:raise ValueError('Búsqueda inválida.')
