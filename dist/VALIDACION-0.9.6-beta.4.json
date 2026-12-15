@@ -1,0 +1,9 @@
+{
+  "version": "0.9.6-beta.4",
+  "channel": "beta",
+  "services_tests": 26,
+  "packaged_integration": "passed: real lockout and IP limiter, owner reauthentication, unlock without password change, password reset, old password rejected, old sessions revoked, force-change for another account, role and signed PDF preserved, full migration/backup/restore",
+  "protected_routes": "owner-only Printer Tab API, private loopback bridge with scoped key and server identity; no anonymous reset",
+  "production_passwords_modified": false,
+  "installer_sha256": "7d75f986dd45b8a180b85646ccf2044d5be3f96b215779fa9428409705f8b570"
+}

@@ -60,6 +60,39 @@ class UnifiedIntegration(unittest.TestCase):
                 _,again=call('/services/'+ids['service']+'/documents/'+ids['version']);self.assertEqual(again,pdf)
                 login=urllib.request.Request(base+'/api/login',data=json.dumps({'email':'owner@example.test','password':password}).encode(),headers={'Content-Type':'application/json'})
                 with urllib.request.urlopen(login) as response:printer_token=json.load(response)['token']
+                def access(action=None,printer_password=None,new_password=None,authenticated=True):
+                    payload=None if action is None else {'email':'migration@example.test','action':action,'printerPassword':printer_password,'password':new_password,'confirm':True}
+                    req=urllib.request.Request(base+'/api/admin/ti/services-access',data=None if payload is None else json.dumps(payload).encode(),headers={'Content-Type':'application/json',**({'Authorization':'Bearer '+printer_token} if authenticated else {})})
+                    with urllib.request.urlopen(req,timeout=30) as response:return json.load(response)
+                account=access()['users'][0];self.assertEqual(account['email'],'migration@example.test');self.assertNotIn('passwordHash',account)
+                with self.assertRaises(urllib.error.HTTPError) as denied:access('reset',password,'unauthorized-reset',False)
+                self.assertEqual(denied.exception.code,403)
+                with self.assertRaises(urllib.error.HTTPError) as denied:access('reset','incorrect-root-password','never-applied-password')
+                self.assertEqual(denied.exception.code,403)
+                call('/auth/logout',{})
+                for _ in range(5):
+                    with self.assertRaises(urllib.error.HTTPError) as denied:call('/auth/login',{'email':'migration@example.test','password':'incorrect-service-password'})
+                    self.assertEqual(denied.exception.code,401)
+                self.assertTrue(access()['users'][0]['blocked'])
+                with self.assertRaises(urllib.error.HTTPError) as denied:call('/auth/login',{'email':'migration@example.test','password':password})
+                self.assertEqual(denied.exception.code,401)
+                throttled=False
+                for _ in range(20):
+                    with self.assertRaises(urllib.error.HTTPError) as denied:call('/auth/login',{'email':'migration@example.test','password':'incorrect-service-password'})
+                    self.assertIn(denied.exception.code,(401,429));throttled=throttled or denied.exception.code==429
+                self.assertTrue(throttled)
+                self.assertTrue(access('unlock',password)['ok']);self.assertFalse(access()['users'][0]['blocked'])
+                call('/auth/login',{'email':'migration@example.test','password':password});_,raw=call('/auth/me');csrf=json.loads(raw)['csrf']
+                new_password=secrets.token_urlsafe(20);self.assertTrue(access('reset',password,new_password)['passwordChanged'])
+                with self.assertRaises(urllib.error.HTTPError) as denied:call('/auth/me')
+                self.assertEqual(denied.exception.code,401)
+                with self.assertRaises(urllib.error.HTTPError) as denied:call('/auth/login',{'email':'migration@example.test','password':password})
+                self.assertEqual(denied.exception.code,401)
+                call('/auth/login',{'email':'migration@example.test','password':new_password});_,raw=call('/auth/me');identity=json.loads(raw);csrf=identity['csrf'];self.assertEqual(identity['user']['roleId'],'ADMIN');self.assertTrue(identity['user']['mustChangePassword'])
+                call('/auth/password',{'current':new_password,'password':password})
+                _,raw=call('/auth/me');csrf=json.loads(raw)['csrf'];self.assertFalse(json.loads(raw)['user']['mustChangePassword'])
+                _,unchanged_pdf=call('/services/'+ids['service']+'/documents/'+ids['version']);self.assertEqual(unchanged_pdf,pdf)
+                print('PASS recuperación de acceso: bloqueo real, autorización del dueño, desbloqueo, contraseña nueva, sesiones revocadas, rol y PDF conservados.')
                 history=urllib.request.Request(base+'/api/admin/ti/service-history?id='+printer_assets[1],headers={'Authorization':'Bearer '+printer_token})
                 try:
                     with urllib.request.urlopen(history) as response:self.assertEqual(json.load(response)['items'][0]['id'],ids['service'])

@@ -1,4 +1,4 @@
-# PRINTER-TAB 0.9.6-beta.3 · Servicios integrado
+# PRINTER-TAB 0.9.6-beta.4 · Servicios integrado
 
 Publicación de prueba separada. La versión estable continúa en 0.9.5; esta beta no se envía mediante la actualización automática de clientes.
 
@@ -23,7 +23,7 @@ La dirección de la VPN debe pertenecer al propio servidor y tener conectividad.
 
 ## Migrar sin reemplazar el origen
 
-1. En el equipo servidor, instala `PRINTER-TAB-Servidor-0.9.6-beta.3.exe` sobre PRINTER-TAB con el mismo usuario Windows. No restablezcas la cuenta.
+1. En el equipo servidor, instala `PRINTER-TAB-Servidor-0.9.6-beta.4.exe` sobre PRINTER-TAB con el mismo usuario Windows. No restablezcas la cuenta.
 2. Descarga el respaldo final de Servicios y **cierra su EXE del 8090**. Mientras se valida y copia, nadie debe capturar en la versión anterior.
 3. Abre PRINTER-TAB, inicia el servidor y entra en **Inventario → Mantenimientos → Migrar los datos existentes de Servicios** como Superadministrador.
 4. Indica la carpeta original **Datos-ServiciosMiPan**, con `data/servicios.sqlite`, `data/.clave-servidor`, documentos y evidencias. La ruta debe existir en el servidor; no es una ruta del celular. También se admite seleccionar su subcarpeta `data`.
@@ -33,6 +33,19 @@ La dirección de la VPN debe pertenecer al propio servidor y tener conectividad.
 8. Compara registros y abre varias hojas, documentos y evidencias. Prueba un respaldo y su restauración con copias. **Deja cerrado el EXE anterior**: el 8090 queda libre al cerrar aquel proceso; el módulo nuevo no lo ocupa.
 
 El origen se conserva intacto como referencia y recuperación. No se escribe una redirección en 8090 porque ocuparía ese puerto. Por eso los enlaces antiguos de firma/verificación que incluyan `:8090` no pueden abrirse en esa dirección cuando se libera: utiliza el mismo enlace cambiando su origen y agregando `/servicios/`, o vuelve a compartirlo desde el módulo. Los enlaces impresos dentro de PDF firmados no se reescriben.
+
+## Credenciales inválidas o cuenta bloqueada (recuperación en beta.4)
+
+Servicios conserva inicialmente las contraseñas de las cuentas anteriores del 8090. Cinco intentos fallidos bloquean una cuenta por 15 minutos. No repitas la migración ni recuperes el archivo de clave para solucionar una contraseña de acceso.
+
+El Superadministrador de PRINTER-TAB puede entrar en **Inventario → Mantenimientos → No puedo entrar: recuperar acceso a Mantenimientos**:
+
+1. Pulsa **Ver cuentas migradas y su estado** y selecciona la cuenta existente.
+2. Elige **Solo desbloquear** si conoces su contraseña anterior, o **Establecer una contraseña nueva de Servicios** si necesitas cambiarla. En ese caso captura y repite una contraseña de al menos cuatro caracteres.
+3. Escribe **tu contraseña actual de PRINTER-TAB** para autorizar y pulsa **Confirmar recuperación de acceso**.
+4. Abre **Servicios y mantenimientos** y entra con el correo seleccionado y su contraseña anterior o la nueva que elegiste, según la acción.
+
+La operación solo está permitida al Superadministrador autenticado y vuelve a verificar su contraseña. No crea usuarios, no reactiva cuentas desactivadas ni cambia roles, hojas, firmas o evidencias. Al cambiar una contraseña se revocan las sesiones y enlaces de recuperación anteriores de esa cuenta. Cuando se restablece la contraseña de otra persona se le solicita cambiarla al entrar. La recuperación queda registrada en auditoría; las contraseñas no se incluyen en las respuestas ni en los registros.
 
 ## Acceso denegado al terminar la copia (corregido en beta.3)
 

@@ -7,6 +7,9 @@ def route(handler,method,path):
     if any(len(values)!=1 for values in query.values()):raise ValueError('Filtro repetido.')
     filters={key:values[0] for key,values in query.items()}
     endpoint=path.removeprefix('/api/admin/ti/')
+    if endpoint=='services-access':
+        from services_access import route as access_route
+        access_route(handler,method);return
     if endpoint in ('services-status','services-preview','services-migrate','services-start','services-recover-key'):
         from unified_services import admin_route
         admin_route(handler,endpoint,method);return

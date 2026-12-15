@@ -3,6 +3,7 @@ import {timingSafeEqual,createHash,randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {db,fail,setting,saveSetting,encrypt,decrypt,audit,sha} from './core.js';
 import {roles} from './auth.js';
+import {accessStatus,recoverAccess,accessRecoverySchema} from './service-access.js';
 import {matchPrinterAssets,matchKey,type RemoteAsset} from '../shared/printer-match.js';
 
 export const configKey='printer-tab.config',prefix='printer-tab.link.';
@@ -86,6 +87,15 @@ printerTabRouter.get('/resolve',async(req,res)=>{
  const asset=await db.asset.findUnique({where:{id:link.localId}});if(!asset?.active)fail('La ficha está inactiva o no existe. No se crea otra automáticamente.',409);res.json({asset});
 });
 export const printerTabBridge=Router();
+async function accessBridge(req:any){
+ const c=await setting<Config|null>(configKey,null),incoming=req.headers.authorization||'';
+ if(req.headers.origin||!c||!['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress||''))fail('Integración no autorizada.',403);
+ const digest=(v:string)=>createHash('sha256').update(v).digest();
+ if(!timingSafeEqual(digest(incoming),digest('Bearer '+decrypt(c.cipher))))fail('Integración no autorizada.',403);
+ return c;
+}
+printerTabBridge.get('/access',async(req,res)=>{const c=await accessBridge(req);if(req.query.serverId!==c.serverId)fail('Servidor de origen incorrecto.',403);res.json(await accessStatus());});
+printerTabBridge.post('/access',async(req,res)=>{const c=await accessBridge(req),b=accessRecoverySchema.parse(req.body);if(b.serverId!==c.serverId)fail('Servidor de origen incorrecto.',403);res.json(await recoverAccess(b));});
 printerTabBridge.get('/history',async(req,res)=>{
  const c=await setting<Config|null>(configKey,null),incoming=req.headers.authorization||'';
  if(req.headers.origin||!c)fail('Integración no autorizada.',403);

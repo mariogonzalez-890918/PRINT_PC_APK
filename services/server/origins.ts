@@ -36,7 +36,7 @@ export function isAllowedOrigin(value:string,env:NodeJS.ProcessEnv=process.env){
 export function corsOrigins(req:Request,res:Response,next:NextFunction){
  // The scoped history bridge has its own constant-time key check and rejects Origin.
  // Its private loopback port is deliberately not an allowed browser origin.
- if(process.env.GMP_SUPERVISED==='1'&&req.path==='/printer-tab/bridge/history'&&!req.get('origin')&&['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress||''))return next();
+ if(process.env.GMP_SUPERVISED==='1'&&['/printer-tab/bridge/history','/printer-tab/bridge/access'].includes(req.path)&&!req.get('origin')&&['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress||''))return next();
  if(process.env.PORTABLE_MODE==='1'&&process.env.NODE_ENV==='local-server'&&![...originPolicy().allowed].some(v=>new URL(v).host===req.get('host')))return res.status(403).json({error:'La dirección solicitada no corresponde a este servidor. Usa una de las URL mostradas al abrir el EXE.'});
  const value=req.get('origin');if(value&&!isAllowedOrigin(value)){
   let detail='invalid';try{detail=new URL(value).origin;}catch{}
