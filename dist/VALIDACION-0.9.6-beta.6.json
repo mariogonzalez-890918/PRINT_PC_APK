@@ -1,0 +1,46 @@
+{
+  "version": "0.9.6-beta.6",
+  "channel": "beta",
+  "android_version": "0.6.6",
+  "android_version_code": 14,
+  "python_suite_passed": 229,
+  "android_routing": "passed",
+  "android_durable_upload": "passed: persistence, response loss, concurrent upload, cancellation, account binding, revocation, reopen without duplicates",
+  "browser_ui": "passed on synthetic desktop; zero page errors",
+  "credential_storage": "Windows DPAPI CurrentUser + server identity; tested with synthetic password",
+  "password_returned_to_browser": false,
+  "packaged_services_integration": "passed: signed PDF, migration, authentication and backup/restore",
+  "android_signer_matches_0_6_5": true,
+  "real_desktop_capture_tested": false,
+  "real_input_injection_tested": false,
+  "native_notice_executed": false,
+  "native_notice_compiled": [
+    "x86",
+    "x64"
+  ],
+  "android_doze_tested_on_device": false,
+  "physical_printing_tested": false,
+  "production_installs": false,
+  "assets": {
+    "PRINTER-TAB-Servidor-0.9.6-beta.6.exe": {
+      "bytes": 111362606,
+      "sha256": "e673937596cdac96029038c67a524a625fa692e556a294dadc3b3d41ff7cef9d"
+    },
+    "PRINTER-TAB-Cliente-0.9.6-beta.6-x86.exe": {
+      "bytes": 26616989,
+      "sha256": "9e3f3dd3419f0ed176b8a16a2b16726c969c9c304056880ba72f98242d89a28a"
+    },
+    "PRINTER-TAB-Android-0.6.6.apk": {
+      "bytes": 324198,
+      "sha256": "c391daa037cc09610a794ea747650eaebc9d461b0b76472608ad10c80166d6e5"
+    },
+    "GUIA-Soporte-Remoto-0.9.6-beta.6.md": {
+      "bytes": 7277,
+      "sha256": "768a0869b0d15d47a3a278a7ca70e6203744114b93a20039b2dbc5962377f08b"
+    },
+    "Componente-Recuperacion-0.9.5.zip": {
+      "bytes": 7177,
+      "sha256": "df3348c64b1a6eff24968a876cdbbd1d35740f8c81e133fcebf79bb2a91b194e"
+    }
+  }
+}

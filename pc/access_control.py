@@ -87,6 +87,7 @@ def authorize(handler,method,path):
     handler.principal=user;role=user['role']
     if role=='administrador':return user
     if method=='GET' and path=='/api/admin/me':return user
+    if role=='administrador_ti' and path.startswith('/api/admin/remote/'):return user
     if role in ('sistemas','administrador_ti') and method=='POST' and path=='/api/admin/quick-assignment':return user
     reads={'/api/admin/ti/'+p for p in ('catalogs','assets','selection','asset','reports','export.xlsx','audits','peripheral-preview','service-bridge','service-history')}
     reads.update(('/api/admin/inventory','/api/admin/inventory.xlsx','/api/admin/ti/services-status'))

@@ -190,23 +190,26 @@ public class MainActivity extends Activity {
         try{
             JSONObject printer=visiblePrinters.get(position);
             JSONObject options=new JSONObject().put("printer",printer.getString("id")).put("copies",count).put("name",selectedName).put("scale",scaleSpinner.getSelectedItemPosition()==0?"fit":"noscale").put("paper",new String[]{"driver","A4","letter"}[paperSpinner.getSelectedItemPosition()]).put("color",colorSpinner.getSelectedItemPosition()==0?"color":"monochrome");
-            JSONObject pending=new JSONObject().put("id",UUID.randomUUID().toString()).put("mime",selectedMime).put("options",options);
+            JSONObject pending=new JSONObject().put("id",UUID.randomUUID().toString()).put("mime",selectedMime).put("options",options).put("account",PrintOutbox.account(prefs));
             File source=selectedFile;
             new AlertDialog.Builder(this).setTitle("Confirmar impresión").setMessage(selectedName+"\n\n"+printer.getString("pc")+" · "+printer.getString("name")+"\nCopias: "+count+(printer.optInt("online")==1?"":"\nLa PC está sin conexión. El trabajo quedará en espera.")).setNegativeButton("Cancelar",null).setPositiveButton("Imprimir",(d,w)->async(()->{
                 byte[] bytes=read(new FileInputStream(source),25*1024*1024);
                 File target=new File(getFilesDir(),"pending.bin");try(FileOutputStream out=new FileOutputStream(target)){out.write(bytes);out.getFD().sync();}
                 if(!prefs.edit().putString("pending",pending.toString()).commit())throw new IOException("No se pudo guardar el envío en la tablet.");
+                PendingPrintJob.schedule(this);
                 uploadPending();
             })).show();
         }catch(Exception e){say(friendly(e));}
     }
     private void uploadPending() throws Exception{
-        JSONObject pending=new JSONObject(prefs.getString("pending","{}"));
-        byte[] file=read(new FileInputStream(new File(getFilesDir(),"pending.bin")),25*1024*1024);
-        String encoded=android.util.Base64.encodeToString(pending.getJSONObject("options").toString().getBytes(StandardCharsets.UTF_8),android.util.Base64.NO_WRAP);
-        byte[] response=request(base()+"/api/tablet/jobs/"+pending.getString("id"),prefs.getString("token",""),"POST",file,pending.getString("mime"),encoded);
-        JSONObject job=new JSONObject(new String(response,StandardCharsets.UTF_8));
-        prefs.edit().remove("pending").commit();new File(getFilesDir(),"pending.bin").delete();
+        JSONObject job;
+        synchronized(PrintOutbox.LOCK){
+            // Older pending entries are bound only when the user explicitly retries them.
+            JSONObject pending=new JSONObject(prefs.getString("pending","{}"));
+            if(!pending.has("account"))prefs.edit().putString("pending",pending.put("account",PrintOutbox.account(prefs)).toString()).commit();
+            job=PrintOutbox.manual(this);
+            prefs.edit().remove("pending").commit();new File(getFilesDir(),"pending.bin").delete();
+        }
         runOnUiThread(()->{selectedFile=null;selectedName="";if(fileLabel!=null)fileLabel.setText("PDF, JPG o PNG · hasta 25 MB");say("Trabajo registrado: "+job.optString("id").substring(0,8)+". Consulta su avance en el historial.");});
     }
     private String status(String value){switch(value){case "queued":return "En espera de la PC";case "claimed":return "Entregado a PC · sin confirmación";case "submitted":return "Enviado a Windows";case "error":return "Error";case "unknown":return "Resultado incierto · revisar PC";default:return value;}}
@@ -239,7 +242,7 @@ public class MainActivity extends Activity {
             api("client/inventory",body);runOnUiThread(()->say("Inventario del equipo enviado al administrador."));
         }
     }
-    @Override protected void onResume(){super.onResume();monitor.postDelayed(monitorTask,10000);}
+    @Override protected void onResume(){super.onResume();PendingPrintJob.schedule(this);monitor.postDelayed(monitorTask,10000);}
     @Override protected void onPause(){monitor.removeCallbacks(monitorTask);super.onPause();}
     @Override protected void onDestroy(){monitor.removeCallbacks(monitorTask);worker.shutdown();super.onDestroy();}
 }

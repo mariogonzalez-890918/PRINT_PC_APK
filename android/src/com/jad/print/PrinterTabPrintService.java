@@ -22,6 +22,7 @@ import java.util.concurrent.*;
 public class PrinterTabPrintService extends PrintService {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService io=Executors.newSingleThreadExecutor();
+    private final ExecutorService discoveryIo=Executors.newSingleThreadExecutor();
     private final Set<String> running=new HashSet<>(); // main thread only
     private final Set<String> cancelling=new HashSet<>();
     private boolean connected;
@@ -59,9 +60,9 @@ public class PrinterTabPrintService extends PrintService {
             return new JSONObject(new String(response,StandardCharsets.UTF_8));
         }catch(ServerConnection.HttpFailure error){throw new HttpError(error.status,error.getMessage());}
     }
-    @Override protected void onConnected(){connected=true;for(PrintJob job:getActivePrintJobs())process(job);}
+    @Override protected void onConnected(){connected=true;PendingPrintJob.schedule(this);for(PrintJob job:getActivePrintJobs())process(job);}
     @Override protected void onDisconnected(){connected=false;main.removeCallbacksAndMessages(null);}
-    @Override public void onDestroy(){connected=false;main.removeCallbacksAndMessages(null);io.shutdownNow();super.onDestroy();}
+    @Override public void onDestroy(){connected=false;main.removeCallbacksAndMessages(null);io.shutdownNow();discoveryIo.shutdownNow();super.onDestroy();}
     @Override protected PrinterDiscoverySession onCreatePrinterDiscoverySession(){return new Discovery();}
     @Override protected void onPrintJobQueued(PrintJob job){process(job);}
     @Override protected void onRequestCancelPrintJob(PrintJob job){
@@ -106,15 +107,13 @@ public class PrinterTabPrintService extends PrintService {
                         .put("scale","fit").put("paper",paper).put("color",attr.getColorMode()==PrintAttributes.COLOR_MODE_MONOCHROME?"monochrome":"color");
                     // fsync PDF first; metadata is the commit marker before any network submission.
                     try(FileOutputStream out=new FileOutputStream(file(id,".pdf"))){out.write(pdf);out.getFD().sync();}
-                    meta=new JSONObject().put("account",owner).put("options",options).put("accepted",false);save(id,meta);
+                    meta=new JSONObject().put("account",owner).put("options",options).put("accepted",false);save(id,meta);PendingPrintJob.schedule(this);
                 }
                 if(!owner.equals(meta.getString("account")))throw new HttpError(403,"La cuenta del trabajo ya no coincide con la vinculación.");
                 JSONObject result;
                 if(!meta.optBoolean("accepted")){
-                    byte[] pdf=read(new FileInputStream(file(id,".pdf")),MAX);
-                    String options=Base64.encodeToString(meta.getJSONObject("options").toString().getBytes(StandardCharsets.UTF_8),Base64.NO_WRAP);
-                    result=request(base,auth,"jobs/"+id,pdf,options);
-                    meta.put("accepted",true);save(id,meta);
+                    result=PrintOutbox.system(this,id);
+                    if(result==null)result=request(base,auth,"jobs/"+id,null,null);
                 }else result=request(base,auth,"jobs/"+id,null,null);
                 final JSONObject state=result;
                 main.post(()->{running.remove(id);if(!connected)return;
@@ -127,7 +126,8 @@ public class PrinterTabPrintService extends PrintService {
                 });
             }catch(Exception e){
                 main.post(()->{running.remove(id);if(!connected)return;
-                    if(e instanceof HttpError&&((HttpError)e).code>=400&&((HttpError)e).code<500&&((HttpError)e).code!=429){job.fail(e.getMessage());clean(id);}
+                    int code=e instanceof HttpError?((HttpError)e).code:e instanceof ServerConnection.HttpFailure?((ServerConnection.HttpFailure)e).status:0;
+                    if(code>=400&&code<500&&code!=429){job.fail(e.getMessage());clean(id);}
                     else {job.block("Sin confirmación. Se reintentará el mismo trabajo sin duplicarlo. "+(e.getMessage()==null?"":e.getMessage()));schedule(job,15000);}
                 });
             }finally{if(source!=null)try{source.close();}catch(IOException ignored){}}
@@ -148,7 +148,7 @@ public class PrinterTabPrintService extends PrintService {
             if(destroyed||inFlight)return;
             if(token().isEmpty()){List<PrinterId> old=new ArrayList<>();for(PrinterInfo p:getPrinters())old.add(p.getId());removePrinters(old);return;}
             inFlight=true;final String base=url(),auth=token(),owner=account();
-            io.execute(()->{
+            discoveryIo.execute(()->{
                 try{
                     JSONArray found=request(base,auth,"printers",null,null).getJSONArray("printers");
                     main.post(()->{

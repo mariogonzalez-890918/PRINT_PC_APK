@@ -18,6 +18,7 @@ public class ServerConnectionTest {
             switch(m.getName()){
                 case "contains":return values.containsKey(a[0]);
                 case "getString":return values.getOrDefault(a[0].toString(),a[1]);
+                case "getBoolean":return values.getOrDefault(a[0].toString(),a[1]);
                 case "edit":
                     Map<String,Object> changes=new HashMap<>();
                     return Proxy.newProxyInstance(SharedPreferences.Editor.class.getClassLoader(),new Class[]{SharedPreferences.Editor.class},(e,em,ea)->{

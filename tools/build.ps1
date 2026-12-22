@@ -25,7 +25,7 @@ if ((Get-FileHash -Algorithm SHA256 -LiteralPath $zxingJar).Hash -ne $zxingHash)
 New-Item -ItemType Directory -Force -Path "$androidBuild\assets" | Out-Null
 Copy-Item -LiteralPath "$projectRoot\vendor\zxing\LICENSE" -Destination "$androidBuild\assets\ZXing-LICENSE.txt" -Force
 Run-Checked "$buildTools\aapt2.exe" @('compile','--dir',"$projectRoot\android\res",'-o',"$androidBuild\resources.zip")
-Run-Checked "$buildTools\aapt2.exe" @('link','-o',"$androidBuild\unsigned.apk",'-I',$androidJar,'-A',"$androidBuild\assets",'--manifest',"$projectRoot\android\AndroidManifest.xml",'--version-code','13','--version-name','0.6.5',"$androidBuild\resources.zip")
+Run-Checked "$buildTools\aapt2.exe" @('link','-o',"$androidBuild\unsigned.apk",'-I',$androidJar,'-A',"$androidBuild\assets",'--manifest',"$projectRoot\android\AndroidManifest.xml",'--version-code','14','--version-name','0.6.6',"$androidBuild\resources.zip")
 $javaSources = @(Get-ChildItem -LiteralPath "$projectRoot\android\src" -Filter *.java -Recurse | ForEach-Object { $_.FullName })
 Run-Checked "$jdkRoot\bin\javac.exe" (@('-encoding','UTF-8','--release','8','-classpath',"$androidJar;$zxingJar",'-d',"$androidBuild\classes") + $javaSources)
 Run-Checked "$jdkRoot\bin\jar.exe" @('cf',"$androidBuild\classes.jar",'-C',"$androidBuild\classes",'.')
@@ -40,9 +40,9 @@ $passwordFile = Join-Path $keyRoot 'password.txt'
 if (!(Test-Path -LiteralPath $keyFile)) {
     throw 'Falta la clave original de firma. No se generará una clave distinta para esta actualización.'
 }
-Run-Checked "$buildTools\apksigner.bat" @('sign','--ks',$keyFile,'--ks-key-alias','jadprint','--ks-pass',"file:$passwordFile",'--out',"$distRoot\PRINTER-TAB-Android-0.6.5.apk","$androidBuild\aligned.apk")
-Run-Checked "$buildTools\apksigner.bat" @('verify','--verbose',"$distRoot\PRINTER-TAB-Android-0.6.5.apk")
-Run-Checked "$buildTools\aapt2.exe" @('dump','badging',"$distRoot\PRINTER-TAB-Android-0.6.5.apk")
+Run-Checked "$buildTools\apksigner.bat" @('sign','--ks',$keyFile,'--ks-key-alias','jadprint','--ks-pass',"file:$passwordFile",'--out',"$distRoot\PRINTER-TAB-Android-0.6.6.apk","$androidBuild\aligned.apk")
+Run-Checked "$buildTools\apksigner.bat" @('verify','--verbose',"$distRoot\PRINTER-TAB-Android-0.6.6.apk")
+Run-Checked "$buildTools\aapt2.exe" @('dump','badging',"$distRoot\PRINTER-TAB-Android-0.6.6.apk")
 
 }
 if ($AndroidOnly) { exit 0 }
@@ -51,12 +51,12 @@ if ($Architecture -eq 'x86') {
     $runtimeSource=Join-Path $cacheRoot 'python-x86'
     $sumatraSource=Join-Path $cacheRoot 'sumatra-x86'
     $packageRoot=Join-Path $cacheRoot 'package-x86'
-    $installerName='PRINTER-TAB-Cliente-0.9.6-beta.5-x86'
+    $installerName='PRINTER-TAB-Cliente-0.9.6-beta.6-x86'
 } else {
     $runtimeSource=Join-Path $cacheRoot 'python'
     $sumatraSource=Join-Path $cacheRoot 'sumatra'
     $packageRoot=Join-Path $cacheRoot 'package-services-beta-final'
-    $installerName='PRINTER-TAB-Servidor-0.9.6-beta.5'
+    $installerName='PRINTER-TAB-Servidor-0.9.6-beta.6'
 }
 if (!(Test-Path -LiteralPath (Join-Path $runtimeSource 'python.exe'))) { throw 'Falta el runtime. Para x86 ejecuta tools/prepare_x86.py primero.' }
 New-Item -ItemType Directory -Force -Path $packageRoot,(Join-Path $packageRoot 'runtime'),(Join-Path $packageRoot 'pc'),(Join-Path $packageRoot 'engine') | Out-Null
@@ -79,6 +79,7 @@ Copy-Item -LiteralPath "$projectRoot\vendor\newtonsoft-json\LICENSE.md" -Destina
 Copy-Item -LiteralPath (Join-Path $sumatraSource 'COPYING') -Destination "$packageRoot\engine\COPYING" -Force
 Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture",'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',"/reference:$projectRoot\vendor\newtonsoft-json\Newtonsoft.Json.dll","/win32icon:$projectRoot\pc\app.ico","/out:$packageRoot\PRINTER-TAB.exe","$projectRoot\tools\Launcher.cs","$projectRoot\tools\JsonCodec.cs")
 Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture","/out:$packageRoot\UpdateApply.exe","$projectRoot\tools\UpdateApply.cs")
+Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture",'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',"/out:$packageRoot\RemoteNotice.exe","$projectRoot\tools\RemoteNotice.cs")
 $recoveryCache=Join-Path $cacheRoot 'downloads\recovery-stable'
 $recoveryStable=Join-Path $recoveryCache 'RecoveryApply.exe'
 if (!(Test-Path -LiteralPath $recoveryStable)) {
@@ -95,4 +96,4 @@ if (!(Test-Path -LiteralPath $recoveryStable)) {
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $recoveryStable).Hash -ne '71F49A7455A43010A0D4CDE131DF2B9381B7196C6F9D164552EE49496FC48322') {throw 'El componente estable de recuperación no coincide.'}
 Copy-Item -LiteralPath $recoveryStable -Destination "$packageRoot\RecoveryApply.exe" -Force
 Run-Checked "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" @('/Q',"/DTargetArch=$Architecture","$projectRoot\tools\installer.iss")
-Get-FileHash -Algorithm SHA256 -LiteralPath "$distRoot\PRINTER-TAB-Android-0.6.5.apk","$distRoot\$installerName.exe" | Format-List
+Get-FileHash -Algorithm SHA256 -LiteralPath "$distRoot\PRINTER-TAB-Android-0.6.6.apk","$distRoot\$installerName.exe" | Format-List

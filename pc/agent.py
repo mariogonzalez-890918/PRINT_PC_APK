@@ -19,7 +19,7 @@ def api(config, path, body=None, binary=False, timeout=35):
     data = json.dumps(body).encode() if body is not None else None
     try:
         from transport import request,learn
-        retry_safe=body is None or path in ('pc/heartbeat','pc/update-status','client/heartbeat','pc/finish','pc/inventory','client/inventory')
+        retry_safe=body is None or path in ('pc/heartbeat','pc/update-status','client/heartbeat','pc/finish','pc/inventory','client/inventory','pc/remote/poll')
         result=request(config,path,data,{'Authorization':'Bearer '+config.get('token',''), 'Content-Type':'application/json'},timeout,retry_safe)
         if binary:return result
         result=json.loads(result);learn(config,result);return result
@@ -169,6 +169,9 @@ def run(home, interactive=True):
                     api(config,'pc/update-status',{'id':previous['id'],'status':'error','message':'La instalación terminó sin confirmar la versión esperada. Revisar apply.log en la PC.'});failed_update=previous['id'];ready_path.unlink()
         except Exception as error:print('Estado de actualización:',str(error)[:250],flush=True)
     printer_monitor=PrinterMonitor(printers)
+    from remote_agent import RemoteWorker
+    remote_worker=RemoteWorker(home,api)
+    remote_worker.watch(config)
     windows_server=None
     try:
         from windows_bridge import start
@@ -183,7 +186,7 @@ def run(home, interactive=True):
                 marker.unlink()
             if time.time()-last_heartbeat > 15 and heartbeat_future is None:
                 names,warning=printer_monitor.poll()
-                heartbeat={'printer_warning':warning,**update_heartbeat(home)}
+                heartbeat={'printer_warning':warning,'remote_capable':remote_worker.capable,**update_heartbeat(home)}
                 if names is not None:heartbeat['printers']=names
                 heartbeat_future=metadata_pool.submit(metadata_request,dict(config),'pc/heartbeat',heartbeat)
                 if warning:print('Aviso de impresoras locales:',warning,flush=True)
@@ -194,6 +197,7 @@ def run(home, interactive=True):
                 except Exception as error:
                     print('Aviso de sincronización:',str(error)[:250],flush=True);response={}
                 atomic_json(path,config)
+                remote_worker.start(response.get('remote_session'),config)
                 update=response.get('update')
                 if update and update['id']!=failed_update and update_future is None and update_record is None and not update_heartbeat(home)['server_host']:
                     api(config,'pc/update-status',{'id':update['id'],'status':'downloading','message':'Descargando versión oficial por HTTPS y verificando SHA256.'})
@@ -263,4 +267,5 @@ def run(home, interactive=True):
     audit_pool.shutdown(wait=False,cancel_futures=True)
     metadata_pool.shutdown(wait=False,cancel_futures=True)
     printer_monitor.close()
+    remote_worker.close()
     if windows_server is not None:windows_broker.stop.set();windows_server.shutdown();windows_server.server_close()

@@ -17,3 +17,5 @@ services/dist-server/
 services/.env*
 services/portable/initial-accounts.json
 services/output/
+remote-credentials.json
+remote-notice-*.ready

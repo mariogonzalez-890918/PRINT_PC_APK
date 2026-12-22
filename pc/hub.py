@@ -551,6 +551,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path.startswith('/api/admin/'):
             from access_control import authorize
             authorize(self,method,path)
+        if path.startswith('/api/admin/remote/') or path=='/api/pc/remote/poll' and method=='POST' or path=='/api/pc/remote/hint' and method=='GET':
+            from remote_support import route
+            route(self,method,path);return
         if method=='POST' and path in ('/api/login','/api/enroll') and not self.server.auth_allowed(self.client_address[0]):
             # Consume a bounded auth body before closing. Unread request bytes can
             # make Windows reset the connection before the client receives HTTP 429.
@@ -561,7 +564,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'0.9.6-beta.5','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'0.9.6-beta.6','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
         if method=='POST' and path in ('/api/admin/backup-preview','/api/admin/backup-restore'):
             if self.principal['role']!='administrador':raise PermissionError('Solo Superadministrador puede restaurar respaldos.')
@@ -600,6 +603,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if method=='GET' and path=='/ti_services.js':
             self.respond((Path(__file__).parent/'ti_services.js').read_bytes(),mime='text/javascript');return
+        if method=='GET' and path in ('/soporte','/remote.js','/remote.css'):
+            name,mime={'/soporte':('remote.html','text/html'),'/remote.js':('remote.js','text/javascript'),'/remote.css':('remote.css','text/css')}[path]
+            self.respond((Path(__file__).parent/name).read_bytes(),mime=mime);return
         if method=='GET' and path=='/ti_detection.js':
             self.respond((Path(__file__).parent/'ti_detection.js').read_bytes(),mime='text/javascript');return
         if method=='GET' and path in ('/ti','/ti.js','/ti.css','/ti-public.js','/ti_extras.js','/ti_users.js'):
@@ -763,7 +769,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 s.heartbeat(pc,b.get('printers'),b.get('printer_warning',''))
                 from managed_updates import report_version,pending
                 report_version(s,pc,b)
-                self.respond({'ok':True,'inventory_request':s.pending_inventory(pc),'update':pending(s,pc),'_connection':s.connection_info(self.server.server_port)})
+                from remote_support import manager
+                support=manager(s);support.report(pc,b.get('remote_capable',False))
+                self.respond({'ok':True,'inventory_request':s.pending_inventory(pc),'update':pending(s,pc),'remote_session':support.hint(pc),'_connection':s.connection_info(self.server.server_port)})
                 return
             if method=='POST' and path=='/api/pc/update-status':
                 from managed_updates import status

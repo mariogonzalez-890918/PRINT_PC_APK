@@ -1,6 +1,6 @@
 # PRINTER-TAB
 
-**Beta separada 0.9.6-beta.5:** reduce esperas al iniciar impresiones desde Android y Windows. [Instalación y validación de impresión](docs/IMPRESION-BETA.md). Conserva Servicios integrado y la migración del 8090: [guía de Servicios](docs/SERVICIOS-MIGRACION-BETA.md). La versión estable sigue en 0.9.5.
+**Beta separada 0.9.6-beta.6:** soporte de escritorio desde la consola para administradores, credencial protegida por Windows y APK 0.6.6 con cola persistente de envío. [Instalación, permisos y límites](docs/SOPORTE-REMOTO-BETA.md). Conserva las mejoras de impresión, Servicios integrado y la migración del 8090: [guía de Servicios](docs/SERVICIOS-MIGRACION-BETA.md). La versión estable sigue en 0.9.5.
 
 **APK Android 0.6.5:** [Descargar actualización](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/download/android-v0.6.5/PRINTER-TAB-Android-0.6.5.apk). Servidor y clientes Windows estables: [0.9.5](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/tag/v0.9.5).
 
