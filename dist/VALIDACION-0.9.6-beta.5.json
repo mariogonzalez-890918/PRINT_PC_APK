@@ -1,0 +1,29 @@
+{
+  "version": "0.9.6-beta.5",
+  "channel": "beta",
+  "tests_passed": 53,
+  "x86_tests_passed": 14,
+  "packaged_services_integration": "passed with temporary synthetic data",
+  "hardware_printing_tested": false,
+  "production_installs": false,
+  "apk_changed": false,
+  "remote_support_added": false,
+  "assets": {
+    "PRINTER-TAB-Servidor-0.9.6-beta.5.exe": {
+      "bytes": 111346716,
+      "sha256": "10a8ca1336614ca49f645ab562e5cf795af66932c0560302dfc48c00fcc5b93d"
+    },
+    "PRINTER-TAB-Cliente-0.9.6-beta.5-x86.exe": {
+      "bytes": 26600193,
+      "sha256": "e3d1d0ebdfd37181a742948006710dcdf892e12944033c31e79575ff6d6220c4"
+    },
+    "GUIA-Impresion-0.9.6-beta.5.md": {
+      "bytes": 3954,
+      "sha256": "61d2a02fc1034f3c10a901d7ecab8c9b7b5bc37b76e683cf0705b0059ab8f21b"
+    },
+    "Componente-Recuperacion-0.9.5.zip": {
+      "bytes": 7177,
+      "sha256": "df3348c64b1a6eff24968a876cdbbd1d35740f8c81e133fcebf79bb2a91b194e"
+    }
+  }
+}

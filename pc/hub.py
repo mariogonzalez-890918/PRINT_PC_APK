@@ -59,6 +59,7 @@ class Service:
             CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, tablet TEXT, printer TEXT, pc TEXT,
               name TEXT, mime TEXT, copies INTEGER, scale TEXT, paper TEXT, color TEXT,
               fingerprint TEXT, status TEXT, message TEXT, created REAL, updated REAL);
+            CREATE INDEX IF NOT EXISTS jobs_pc_status_created ON jobs(pc,status,created);
             ''')
             if 'branch' not in {r['name'] for r in db.execute('PRAGMA table_info(devices)')}:
                 db.execute("ALTER TABLE devices ADD COLUMN branch TEXT NOT NULL DEFAULT ''")
@@ -560,7 +561,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'0.9.6-beta.4','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'0.9.6-beta.5','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
         if method=='POST' and path in ('/api/admin/backup-preview','/api/admin/backup-restore'):
             if self.principal['role']!='administrador':raise PermissionError('Solo Superadministrador puede restaurar respaldos.')

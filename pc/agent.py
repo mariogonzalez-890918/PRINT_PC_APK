@@ -54,15 +54,33 @@ def printers(include_managed=False):
     if not include_managed and len(result)>200:raise RuntimeError('Windows reportó más de 200 impresoras publicables.')
     return result
 
-def execute_print(config, job, home):
+def metadata_request(config,path,body):
+    # Each worker owns its transport settings. Printing keeps its current route.
+    local=dict(config)
+    return api(local,path,body),local,config['url']
+
+def metadata_result(config,future):
+    response,local,original_url=future.result()
+    if config['url']==original_url:config['url']=local['url']
+    from transport import learn
+    learn(config,response)
+    return response
+
+def execute_print(config, job, home, printer_monitor=None):
     work = home / 'work'
     work.mkdir(exist_ok=True)
     source = work / (job['id'] + ('.pdf' if job['mime']=='application/pdf' else '.img'))
     pdf = work / (job['id']+'.pdf')
+    started=time.monotonic();downloaded=prepared=None
     try:
         payload = api(config,'pc/file/'+job['id'],binary=True)
         source.write_bytes(payload)
-        if job['printer_name'] not in printers():
+        downloaded=time.monotonic()
+        names=printer_monitor.recent() if printer_monitor is not None else None
+        # A recent positive discovery avoids a full spooler enumeration per job.
+        # A cache miss still checks Windows; never redirect to a default printer.
+        if names is None or job['printer_name'] not in names:names=printers()
+        if job['printer_name'].startswith('PRINTER-TAB - ') or job['printer_name'] not in names:
             raise ValueError('La impresora ya no está instalada en esta PC.')
         if job['mime'] != 'application/pdf':
             from PIL import Image, ImageOps
@@ -77,6 +95,7 @@ def execute_print(config, job, home):
         settings = [str(job['copies'])+'x',job['scale'],job['color']]
         if job['paper'] != 'driver':
             settings.append('paper='+job['paper'])
+        prepared=time.monotonic()
         try:
             result = subprocess.run([str(engine),'-print-to',job['printer_name'],'-print-settings',
                 ','.join(settings),'-silent',str(pdf)],timeout=180,
@@ -87,6 +106,11 @@ def execute_print(config, job, home):
             return 'error',f'El motor devolvió error {result.returncode}. Revisa el controlador y la cola de Windows antes de reenviar.'
         return 'submitted','Enviado al controlador de Windows; no confirma salida física del papel.'
     finally:
+        ended=time.monotonic()
+        stages=['total %.2fs'%(ended-started)]
+        if downloaded is not None:stages.append('descarga %.2fs'%(downloaded-started))
+        if prepared is not None:stages.extend(['preparación %.2fs'%(prepared-downloaded),'controlador %.2fs'%(ended-prepared)])
+        print('Tiempos de impresión: '+', '.join(stages),flush=True)
         source.unlink(missing_ok=True)
         pdf.unlink(missing_ok=True)
 
@@ -120,6 +144,8 @@ def run(home, interactive=True):
     print('Servidor:',config['url'],'\nCuenta:',config['email'])
     marker = home / 'inflight.json'
     last_heartbeat = 0
+    metadata_pool=ThreadPoolExecutor(max_workers=2)
+    heartbeat_future=None;audit_upload=None;audit_snapshot=None;audit_retry_at=0
     audit_pool=ThreadPoolExecutor(max_workers=1)
     audit_future=None
     audit_request=None
@@ -155,32 +181,48 @@ def run(home, interactive=True):
                 report = json.loads(marker.read_text(encoding='utf-8'))
                 api(config,'pc/finish',report)
                 marker.unlink()
-            if time.time()-last_heartbeat > 15:
+            if time.time()-last_heartbeat > 15 and heartbeat_future is None:
                 names,warning=printer_monitor.poll()
                 heartbeat={'printer_warning':warning,**update_heartbeat(home)}
                 if names is not None:heartbeat['printers']=names
-                response=api(config,'pc/heartbeat',heartbeat)
+                heartbeat_future=metadata_pool.submit(metadata_request,dict(config),'pc/heartbeat',heartbeat)
                 if warning:print('Aviso de impresoras locales:',warning,flush=True)
+                last_heartbeat = time.time()
+            if heartbeat_future is not None and heartbeat_future.done():
+                completed=heartbeat_future;heartbeat_future=None
+                try:response=metadata_result(config,completed)
+                except Exception as error:
+                    print('Aviso de sincronización:',str(error)[:250],flush=True);response={}
                 atomic_json(path,config)
                 update=response.get('update')
                 if update and update['id']!=failed_update and update_future is None and update_record is None and not update_heartbeat(home)['server_host']:
                     api(config,'pc/update-status',{'id':update['id'],'status':'downloading','message':'Descargando versión oficial por HTTPS y verificando SHA256.'})
                     update_future=update_pool.submit(stage,home,dict(config),dict(update));update_id=update['id']
                 requested=response.get('inventory_request')
-                if audit_future is None and (requested or (auto_audit_needed and time.time()>=next_auto_audit)):
+                if audit_future is None and audit_snapshot is None and (requested or (auto_audit_needed and time.time()>=next_auto_audit)):
                     from inventory import collect_windows
                     audit_request=requested
                     audit_future=audit_pool.submit(collect_windows)
                     next_auto_audit=time.time()+300
-                last_heartbeat = time.time()
             if audit_future is not None and audit_future.done():
                 try:snapshot=audit_future.result()
                 except Exception as e:snapshot={'platform':'Windows','summary':{},'components':[],'errors':[str(e)[:500]]}
-                api(config,'pc/inventory',{'request':audit_request,'inventory':snapshot})
-                if snapshot.get('schema_version',0)>=3 and snapshot.get('summary',{}).get('os'):
-                    atomic_json(audit_schema,{'schema':3});auto_audit_needed=False
-                print('Auditoría de componentes enviada al administrador.',flush=True)
-                audit_future=None;audit_request=None
+                audit_snapshot=snapshot
+                audit_future=None;audit_retry_at=0
+            if audit_snapshot is not None and audit_upload is None and time.monotonic()>=audit_retry_at:
+                audit_upload=metadata_pool.submit(metadata_request,dict(config),'pc/inventory',{'request':audit_request,'inventory':audit_snapshot})
+            if audit_upload is not None and audit_upload.done():
+                completed=audit_upload;audit_upload=None
+                try:
+                    metadata_result(config,completed)
+                    if audit_snapshot.get('schema_version',0)>=3 and audit_snapshot.get('summary',{}).get('os'):
+                        atomic_json(audit_schema,{'schema':3});auto_audit_needed=False
+                    print('Auditoría de componentes enviada al administrador.',flush=True)
+                    audit_snapshot=None;audit_request=None
+                except Exception as error:
+                    # Keep the collected snapshot and request ID for a later retry.
+                    audit_retry_at=time.monotonic()+30
+                    print('Inventario pendiente:',str(error)[:250],flush=True)
             if update_future is not None and update_future.done():
                 try:update_record=update_future.result()
                 except Exception as error:
@@ -204,14 +246,14 @@ def run(home, interactive=True):
                 # Persist BEFORE touching the print engine; after a crash only report, never reprint.
                 atomic_json(marker,report)
                 try:
-                    status,message = execute_print(config,job,home)
+                    status,message = execute_print(config,job,home,printer_monitor)
                 except Exception as e:
                     status,message = 'error',str(e)[:400]
                 report.update(status=status,message=message)
                 atomic_json(marker,report)
                 print(time.strftime('%H:%M:%S'),job['name'],message,flush=True)
             else:
-                time.sleep(3)
+                time.sleep(1)
         except KeyboardInterrupt:
             break
         except Exception as e:
@@ -219,5 +261,6 @@ def run(home, interactive=True):
             time.sleep(10)
     update_pool.shutdown(wait=False,cancel_futures=True)
     audit_pool.shutdown(wait=False,cancel_futures=True)
+    metadata_pool.shutdown(wait=False,cancel_futures=True)
     printer_monitor.close()
     if windows_server is not None:windows_broker.stop.set();windows_server.shutdown();windows_server.server_close()

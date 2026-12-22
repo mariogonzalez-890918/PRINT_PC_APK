@@ -37,6 +37,14 @@ class ProtocolTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_queue_lookup_uses_index_in_existing_database(self):
+        reopened=Service(self.s.home)
+        with reopened.db() as db:
+            plan=' '.join(row['detail'] for row in db.execute("EXPLAIN QUERY PLAN SELECT j.*,p.name FROM jobs j JOIN printers p ON p.id=j.printer WHERE j.pc=? AND j.status='queued' ORDER BY j.created LIMIT 1",(self.pc1['id'],)))
+            self.assertIn('jobs_pc_status_created',plan)
+            self.assertNotIn('TEMP B-TREE',plan)
+            self.assertEqual(4,db.execute('SELECT count(*) FROM devices').fetchone()[0])
+
     def code(self,role):
         code = secrets.token_hex(5).upper()
         with self.s.db() as db:

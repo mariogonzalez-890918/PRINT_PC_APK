@@ -162,7 +162,7 @@ class Broker:
         while not self.stop.is_set():
             try:self.process_once()
             except Exception:pass
-            self.stop.wait(3)
+            self.stop.wait(1)
 
 def job_attributes(row,url):
     state={'held':4,'pending':3,'accepted':5,'cancelling':5,'completed':9,'failed':8,'cancelled':7}[row['state']]
