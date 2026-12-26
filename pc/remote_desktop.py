@@ -29,12 +29,12 @@ class WindowsDesktop:
     def send(self,value):
         if self.user.SendInput(1,ctypes.byref(value),ctypes.sizeof(Input))!=1:raise RuntimeError('Windows no permite controlar esta pantalla o aplicación elevada.')
 
-    def capture(self):
+    def capture(self,profile='fast'):
         from PIL import ImageGrab
         image=ImageGrab.grab(all_screens=True)
         if image.width<1 or image.height<1:raise RuntimeError('No hay un escritorio interactivo disponible.')
-        image.thumbnail((1600,1000))
-        output=io.BytesIO();image.convert('RGB').save(output,'JPEG',quality=60)
+        image.thumbnail((1600,1000) if profile=='text' else (1280,800))
+        output=io.BytesIO();image.convert('RGB').save(output,'JPEG',quality=70 if profile=='text' else 55)
         return output.getvalue()
 
     def apply(self,event):

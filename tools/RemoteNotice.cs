@@ -21,9 +21,8 @@ static class RemoteNotice {
         Button stop=new Button { Text="Detener soporte", Location=new Point(380,35), Size=new Size(165,28) };
         stop.Click+=(s,e)=>form.Close();form.Controls.Add(label);form.Controls.Add(stop);
         form.Shown+=(s,e)=>{try {File.WriteAllText(args[5],"ready");}catch {form.Close();}};
-        DateTime expires=DateTime.UtcNow.AddMinutes(16);
         Timer timer=new Timer { Interval=1000 };
-        timer.Tick+=(s,e)=>{try { if(Process.GetProcessById(parent).HasExited || DateTime.UtcNow>expires)form.Close(); } catch {form.Close();}};
+        timer.Tick+=(s,e)=>{try { if(Process.GetProcessById(parent).HasExited)form.Close(); } catch {form.Close();}};
         timer.Start();Application.Run(form);timer.Dispose();
     }
 }

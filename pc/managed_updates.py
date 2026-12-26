@@ -148,6 +148,8 @@ def stage(home,config,task):
     finally:temp.unlink(missing_ok=True)
 def safe_to_apply(home):
     home=Path(home)
+    active=home/'remote-active.json'
+    if active.exists() and time.time()-active.stat().st_mtime<10:return False,'Esperando finalizar el soporte remoto activo.'
     if local_server_active(home):return False,'Detén el servidor local para actualizarlo con su instalador completo.'
     if (home/'inflight.json').exists() or (home.parent/'sender/pending.json').exists():return False,'Esperando confirmar trabajos de impresión.'
     queue=home/'windows/jobs.sqlite3'

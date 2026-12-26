@@ -27,5 +27,5 @@ with zipfile.ZipFile(root/'dist'/('PRINTER-TAB-Kit-Actualizacion-'+VERSION+'.zip
         file=root/'dist'/name;archive.write(file,name);checks.append(hashlib.sha256(file.read_bytes()).hexdigest()+'  '+name)
     archive.writestr('Actualizar-PRINTER-TAB.cmd',command.replace('\n','\r\n').encode('ascii'))
     archive.writestr('SHA256SUMS.txt','\n'.join(checks)+'\n')
-    archive.write(root/'docs/PRINTER-TAB-1.0.0.md','LEEME.md')
+    archive.write(root/('docs/PRINTER-TAB-'+VERSION+'.md'),'LEEME.md')
 print('Kit de actualización '+VERSION+' preparado.')

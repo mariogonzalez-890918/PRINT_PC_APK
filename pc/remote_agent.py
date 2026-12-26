@@ -51,6 +51,10 @@ class RemoteWorker:
             desktop=WindowsDesktop()
             with self.input_lock:self.desktop=desktop
             print('SOPORTE REMOTO ACTIVO · '+hint['actor']+' · '+mode+' · usa Detener soporte en el aviso de esta PC.',flush=True)
+            if hint.get('stream'):
+                from remote_stream_client import run
+                run(self,hint,config,desktop,notice,instance)
+                return
             while not self.stop.is_set():
                 if notice.poll() is not None:
                     self.api(config,'pc/remote/poll',dict(id=ident,instance=instance,ack=ack,stop=True),timeout=5);break
@@ -70,8 +74,7 @@ class RemoteWorker:
                     with self.input_lock:desktop.release()
                     if time.monotonic()-last_contact>=8:raise RuntimeError('Se perdió la conexión de soporte.') from None
                     reply={'events':[]}
-                if self.stop.wait(.5):break
-                if count>=1800:break
+                if self.stop.wait(.1):break
         except Exception:
             try:self.api(config,'pc/remote/poll',dict(id=ident,instance=instance,ack=ack,error=True),timeout=5)
             except Exception:pass

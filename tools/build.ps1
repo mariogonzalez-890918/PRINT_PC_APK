@@ -15,6 +15,7 @@ function Run-Checked([string]$program,[string[]]$arguments) {
     if ($LASTEXITCODE -ne 0) { throw "Falló $program (código $LASTEXITCODE)" }
 }
 Run-Checked (Join-Path $cacheRoot 'python\python.exe') @((Join-Path $projectRoot 'tools\prepare_qr.py'))
+if (!$AndroidOnly) { Run-Checked (Join-Path $cacheRoot 'python\python.exe') @((Join-Path $projectRoot 'tools\prepare_remote_transport.py')) }
 $distRoot = Join-Path $projectRoot 'dist'
 $androidBuild = Join-Path $cacheRoot 'apk'
 New-Item -ItemType Directory -Force -Path $distRoot,$androidBuild,(Join-Path $androidBuild 'classes'),(Join-Path $androidBuild 'dex') | Out-Null
@@ -51,13 +52,13 @@ if ($Architecture -eq 'x86') {
     $runtimeSource=Join-Path $cacheRoot 'python-x86'
     $sumatraSource=Join-Path $cacheRoot 'sumatra-x86'
     $packageRoot=Join-Path $cacheRoot 'package-x86'
-    $installerName='PRINTER-TAB-Instalador-1.0.0-x86'
+    $installerName='PRINTER-TAB-Instalador-1.0.1-x86'
 } else {
     $runtimeSource=Join-Path $cacheRoot 'python'
     $sumatraSource=Join-Path $cacheRoot 'sumatra'
     $packageRoot=Join-Path $cacheRoot 'package-client-x64'
-    $installerName='PRINTER-TAB-Instalador-1.0.0'
-    if($ServerEdition){$packageRoot=Join-Path $cacheRoot 'package-services-beta-final';$installerName='PRINTER-TAB-Servidor-1.0.0'}
+    $installerName='PRINTER-TAB-Instalador-1.0.1'
+    if($ServerEdition){$packageRoot=Join-Path $cacheRoot 'package-services-beta-final';$installerName='PRINTER-TAB-Servidor-1.0.1'}
 }
 if (!(Test-Path -LiteralPath (Join-Path $runtimeSource 'python.exe'))) { throw 'Falta el runtime. Para x86 ejecuta tools/prepare_x86.py primero.' }
 New-Item -ItemType Directory -Force -Path $packageRoot,(Join-Path $packageRoot 'runtime'),(Join-Path $packageRoot 'pc'),(Join-Path $packageRoot 'engine') | Out-Null

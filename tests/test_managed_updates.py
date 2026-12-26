@@ -2,6 +2,8 @@ import hashlib
 from contextlib import closing
 import io
 import json
+import os
+import time
 from pathlib import Path
 import tempfile
 import unittest
@@ -66,6 +68,9 @@ class UpdateTest(unittest.TestCase):
             with patch.object(updates,'release_assets',return_value=[self.metadata()]),patch.object(updates.urllib.request,'build_opener',return_value=Opener()):record=updates.stage(home,config,task)
             record['ready']=True;(home/'update-ready.json').write_text(json.dumps(record));self.assertTrue(updates.ready(home)['ready'])
             (home/'inflight.json').write_text('{}');self.assertFalse(updates.ready(home)['ready']);(home/'inflight.json').unlink()
+            active=home/'remote-active.json';active.write_text('synthetic active support')
+            self.assertFalse(updates.ready(home)['ready'])
+            os.utime(active,(time.time()-30,time.time()-30));self.assertTrue(updates.ready(home)['ready']);active.unlink()
             Path(record['installer']).write_bytes(b'tampered')
             with self.assertRaises(ValueError):updates.ready(home)
             with patch.object(updates,'release_assets',return_value=[dict(self.metadata(),digest='sha256:'+'0'*64)]),patch.object(updates.urllib.request,'build_opener',return_value=Opener()):

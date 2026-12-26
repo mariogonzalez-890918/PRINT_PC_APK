@@ -63,6 +63,10 @@ def restore(service,content,expected,confirmation):
             ident=uuid.uuid4().hex;backup=safety/(ident+'.zip');
             with backup.open('xb') as out:out.write(server_backup(service.home))
             (safety/'latest.txt').write_text(ident,encoding='ascii')
+            support=getattr(service,'remote_support',None)
+            if support is not None:
+                with support.lock:
+                    for session in support.sessions.values():support.close(session,'Se está restaurando el respaldo del servidor.')
             with closing(sqlite3.connect(Path(folder.name)/'hub.sqlite3')) as source,closing(sqlite3.connect(service.home/'hub.sqlite3')) as target:source.backup(target)
             service._server_identity=None
         return dict(ok=True,counts=counts,message='Respaldo restaurado. Se conservó una copia previa del servidor. Inicia sesión con tu contraseña actual y vuelve a vincular los equipos restaurados.')

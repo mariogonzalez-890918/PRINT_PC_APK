@@ -1,6 +1,6 @@
 # PRINTER-TAB
 
-**PRINTER-TAB 1.0.0 estable:** impresión, inventario, Servicios y soporte remoto desde la consola. Incluye acceso recordado, administración de PCs, envío de archivos y actualización de clientes. [Instalación y uso de la versión estable](docs/PRINTER-TAB-1.0.0.md). Conserva Servicios integrado y la migración del 8090; las guías de betas anteriores permanecen como historial.
+**PRINTER-TAB 1.0.1 estable:** soporte en ventana independiente con canal continuo, imagen más ligera y teclado/ratón sin esperar otra captura. Conserva impresión, inventario, Servicios, envío de archivos y actualización de clientes. [Instalación y uso de la versión estable](docs/PRINTER-TAB-1.0.1.md). Actualiza servidor y PC destino para aprovechar el canal rápido; las guías anteriores permanecen como historial.
 
 **APK Android 0.6.5:** [Descargar actualización](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/download/android-v0.6.5/PRINTER-TAB-Android-0.6.5.apk). Servidor y clientes Windows estables: [0.9.5](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/tag/v0.9.5).
 

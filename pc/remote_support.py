@@ -23,7 +23,7 @@ def password_valid(service,user,password):
 
 class RemoteSupport:
     def __init__(self,service):
-        self.service=service;self.lock=threading.RLock();self.sessions={}
+        self.service=service;self.lock=threading.RLock();self.changed=threading.Condition(self.lock);self.sessions={}
         from remote_vault import Vault
         self.vault=Vault(service)
         with service.db() as db:db.executescript('''
@@ -53,22 +53,25 @@ class RemoteSupport:
     def close(self,session,reason):
         if session['state']=='closed':return
         session.update(state='closed',reason=reason,frame=None,events=[],closed=time.time())
+        self.changed.notify_all()
         self.audit(session['id'],session['device'],session['actor'],'closed',reason)
 
     def expire(self):
         now=time.time()
         for session in list(self.sessions.values()):
             if session['state']!='closed':
-                if now>session['expires'] or now-session['viewer_seen']>25:self.close(session,'La sesión terminó por tiempo o al cerrar el visor.')
+                if now>session['expires'] or now-session['viewer_seen']>25 and now>session.get('native_wait_until',0):self.close(session,'La sesión terminó por tiempo o al cerrar el visor.')
                 elif session['agent_seen'] and now-session['agent_seen']>15 or not session['agent_seen'] and now-session['created']>45:self.close(session,'La PC no respondió a la sesión de soporte.')
-                elif not self.valid(session):self.close(session,'Se revocó el acceso o se desactivó el equipo.')
+                elif now-session.get('validated_at',0)>=1:
+                    session['validated_at']=now
+                    if not self.valid(session):self.close(session,'Se revocó el acceso o se desactivó el equipo.')
             if session['state']=='closed' and now-session['closed']>60:del self.sessions[session['id']]
 
     def fleet(self,user):
         with self.lock:
             self.expire()
             with self.service.db() as db:
-                devices=[dict(row) for row in db.execute("SELECT d.id,d.name,d.branch,d.enabled,r.capable,r.admin_capable,r.seen FROM devices d LEFT JOIN remote_devices r ON r.device=d.id WHERE d.role='pc' ORDER BY d.branch,d.name")]
+                devices=[dict(row) for row in db.execute("SELECT d.id,d.name,d.branch,d.enabled,r.capable,r.admin_capable,r.seen,v.version FROM devices d LEFT JOIN remote_devices r ON r.device=d.id LEFT JOIN device_versions v ON v.device=d.id WHERE d.role='pc' ORDER BY d.branch,d.name")]
                 history=[dict(row) for row in db.execute('SELECT a.*,d.name FROM remote_audit a LEFT JOIN devices d ON d.id=a.device ORDER BY a.id DESC LIMIT 50')]
             for item in devices:
                 item['online']=bool(item['enabled'] and item['capable'] and time.time()-(item['seen'] or 0)<50)
@@ -101,11 +104,11 @@ class RemoteSupport:
                 raise PermissionError('Guarda tu contraseña actual de PRINTER-TAB antes de conectar. Si cambió, debes guardarla otra vez.')
             del password
             with self.service.db() as db:row=db.execute("SELECT d.enabled,r.capable,r.seen FROM devices d LEFT JOIN remote_devices r ON r.device=d.id WHERE d.id=? AND d.role='pc'",(device,)).fetchone()
-            if not row or not row['enabled'] or not row['capable'] or time.time()-(row['seen'] or 0)>50:raise ValueError('PC sin conexión reciente o sin esta beta de soporte remoto. Inicia su agente actualizado.')
+            if not row or not row['enabled'] or not row['capable'] or time.time()-(row['seen'] or 0)>50:raise ValueError('PC sin conexión reciente o sin soporte remoto actualizado. Inicia su agente actualizado.')
             if any(s['device']==device and s['state']!='closed' for s in self.sessions.values()):raise ValueError('Esta PC ya tiene una sesión de soporte.')
             if sum(s['state']!='closed' for s in self.sessions.values())>=4:raise ValueError('Hay cuatro sesiones activas; termina una para continuar.')
             ident=secrets.token_urlsafe(24);now=time.time()
-            session=dict(id=ident,device=device,actor=user['email'],browser_token=token,mode=mode,state='waiting',reason='Esperando al agente de la PC (hasta 15 segundos).',created=now,expires=now+15*60,viewer_seen=now,agent_seen=0,frame=None,frame_seq=0,events=[],sequence=0,ack=0,delivered=0,instance=None,event_window=now,event_count=0)
+            session=dict(id=ident,device=device,actor=user['email'],browser_token=token,mode=mode,state='waiting',reason='Esperando al agente de la PC.',created=now,expires=now+8*3600,viewer_seen=now,viewer_kind='window' if body.get('viewer')=='window' else 'web',agent_seen=0,frame=None,frame_seq=0,events=[],sequence=0,ack=0,delivered=0,instance=None,event_window=now,event_count=0)
             self.sessions[ident]=session;self.audit(ident,device,user['email'],'opened',mode)
             return self.public(session)
 
@@ -119,7 +122,8 @@ class RemoteSupport:
 
     def viewer(self,user,ident,previous):
         with self.lock:
-            session=self.owned(user,ident);session['viewer_seen']=time.time()
+            session=self.owned(user,ident);session['viewer_seen']=time.time();session['expires']=time.time()+8*3600
+            if session['state']!='closed' and not self.valid(session):self.close(session,'Se revocó el acceso o se desactivó el equipo.')
             result=self.public(session)
             if session['frame_seq']!=previous and session['frame'] is not None:result['frame']=session['frame']
             return result
@@ -161,13 +165,14 @@ class RemoteSupport:
             for item in validated:
                 session['sequence']+=1;item['seq']=session['sequence'];session['events'].append(item)
             session['viewer_seen']=time.time();session['event_count']+=len(validated)
+            self.changed.notify_all()
             return {'ok':True}
 
     def hint(self,device):
         with self.lock:
             self.expire()
             session=next((s for s in self.sessions.values() if s['device']==device and s['state']!='closed'),None)
-            return {k:session[k] for k in ('id','actor','mode')} if session else None
+            return dict({k:session[k] for k in ('id','actor','mode')},stream=session.get('viewer_kind')=='window') if session else None
 
     def agent(self,device,body):
         ident=body.get('id');instance=body.get('instance');ack=body.get('ack',0)
@@ -199,6 +204,7 @@ class RemoteSupport:
                         image.verify()
                 except (OSError,SyntaxError):raise ValueError('Imagen de soporte inválida.') from None
                 session.update(frame=frame,frame_seq=session['frame_seq']+1,state='active',reason='Conectado. El aviso de soporte permanece visible en la PC.')
+                self.changed.notify_all()
             batch=session['events'][:40]
             if batch:session['delivered']=max(session['delivered'],batch[-1]['seq'])
             return {'stop':False,'mode':session['mode'],'events':batch}
@@ -219,6 +225,9 @@ def route(handler,method,path):
         if user['role'] not in ROLES:raise PermissionError('El soporte remoto está reservado a Administrador y Superadministrador.')
         action=path.rsplit('/',1)[-1]
         if method=='GET' and action=='fleet':result=support.fleet(user)
+        elif method=='POST' and action=='viewer-ticket':
+            from remote_stream import ticket
+            result=ticket(support,user,handler.body_json().get('id'))
         elif method=='GET' and action=='session':
             from urllib.parse import parse_qs,urlsplit
             query=parse_qs(urlsplit(handler.path).query)

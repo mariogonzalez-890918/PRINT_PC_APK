@@ -49,4 +49,6 @@ PRINTER-TAB Windows 7 edition:
 
 qrcode 8.2, Lincoln Loop and contributors. BSD-3-Clause, with MIT-licensed QR implementation portions; complete notices in runtime/Lib/site-packages/qrcode-8.2.dist-info/LICENSE. Unmodified pure Python encoder. Project/source: https://github.com/lincolnloop/python-qrcode ; pinned wheel provenance and SHA256: tools/qr-components.json.
 
-Servicios integrado (beta): React, Express, Prisma, PDFKit, Sharp, bcryptjs y demás dependencias conservan sus licencias en maintenance/node_modules. Node 24.24.0: licencia y avisos completos en maintenance/runtime/LICENSE.txt; fuente https://github.com/nodejs/node/tree/v24.24.0 . Fuente de la aplicación integrada y lockfile: services/.
+Servicios integrado: React, Express, Prisma, PDFKit, Sharp, bcryptjs y demás dependencias conservan sus licencias en maintenance/node_modules. Node 24.24.0: licencia y avisos completos en maintenance/runtime/LICENSE.txt; fuente https://github.com/nodejs/node/tree/v24.24.0 . Fuente de la aplicación integrada y lockfile: services/.
+
+Canal remoto WebSocket: simple-websocket 1.3.1 (MIT), wsproto 1.3.2 (MIT) y h11 0.16.0 (MIT). Licencias completas en runtime/Lib/site-packages/*.dist-info/licenses. Versiones, procedencia y SHA256 en tools/remote-transport-components.json. Fuentes: https://github.com/miguelgrinberg/simple-websocket ; https://github.com/python-hyper/wsproto ; https://github.com/python-hyper/h11 .

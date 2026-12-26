@@ -523,6 +523,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def dispatch(self, method):
         try:
             path=urllib.parse.urlsplit(self.path).path
+            if method=='GET' and path=='/api/remote/ws':
+                from remote_stream import socket_route
+                socket_route(self);return
             if path=='/servicios' or path.startswith('/servicios/'):
                 from services_proxy import proxy
                 proxy(self,method);return
@@ -568,7 +571,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'1.0.0','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'1.0.1','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
         if method=='POST' and path in ('/api/admin/backup-preview','/api/admin/backup-restore'):
             if self.principal['role']!='administrador':raise PermissionError('Solo Superadministrador puede restaurar respaldos.')
@@ -612,6 +615,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond((Path(__file__).parent/name).read_bytes(),mime=mime);return
         if method=='GET' and path=='/remember.js':
             self.respond((Path(__file__).parent/'remember.js').read_bytes(),mime='text/javascript');return
+        if method=='GET' and path in ('/visor','/viewer.js','/viewer.css'):
+            name,mime={'/visor':('viewer.html','text/html'),'/viewer.js':('viewer.js','text/javascript'),'/viewer.css':('viewer.css','text/css')}[path]
+            host=self.headers.get('Host','')
+            if re.fullmatch(r'[A-Za-z0-9.:[\]-]+',host):self.qr_connect_sources="'self' ws://"+host+' wss://'+host
+            self.respond((Path(__file__).parent/name).read_bytes(),mime=mime);return
+        if method=='POST' and path=='/api/remote/activate':
+            from remote_support import manager
+            from remote_stream import activate
+            self.respond(activate(manager(s),self.body_json(4096)));return
         if method=='GET' and path=='/api/session':
             from http.cookies import SimpleCookie
             from access_control import principal
