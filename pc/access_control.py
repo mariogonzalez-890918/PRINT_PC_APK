@@ -26,7 +26,7 @@ def principal(service,token):
         if not row['enabled'] or row['role'] not in ('auditor','sistemas','administrador_ti'):return None
         return {'email':row['staff_email'],'name':row['name'],'role':row['role']}
 
-def login(service,email,password):
+def login(service,email,password,remember=False):
     from hub import digest,password_hash
     email=str(email).strip().lower();password=str(password)[:500]
     with service.lock,service.db() as db:
@@ -38,7 +38,7 @@ def login(service,email,password):
         token=secrets.token_urlsafe(32);key=digest(token)
         db.execute('DELETE FROM sessions WHERE expires<?',(time.time(),))
         db.execute('DELETE FROM staff_sessions WHERE token NOT IN (SELECT token FROM sessions)')
-        db.execute('INSERT INTO sessions VALUES(?,?)',(key,time.time()+8*3600))
+        db.execute('INSERT INTO sessions VALUES(?,?)',(key,time.time()+(30*86400 if remember is True else 8*3600)))
         if staff:db.execute('INSERT INTO staff_sessions VALUES(?,?)',(key,email))
         role=staff['role'] if staff else 'administrador'
     return {'token':token,'role':role,'email':email}

@@ -19,7 +19,7 @@ def api(config, path, body=None, binary=False, timeout=35):
     data = json.dumps(body).encode() if body is not None else None
     try:
         from transport import request,learn
-        retry_safe=body is None or path in ('pc/heartbeat','pc/update-status','client/heartbeat','pc/finish','pc/inventory','client/inventory','pc/remote/poll')
+        retry_safe=body is None or path in ('pc/heartbeat','pc/update-status','client/heartbeat','pc/finish','pc/inventory','client/inventory','pc/remote/poll','pc/remote-task/finish')
         result=request(config,path,data,{'Authorization':'Bearer '+config.get('token',''), 'Content-Type':'application/json'},timeout,retry_safe)
         if binary:return result
         result=json.loads(result);learn(config,result);return result
@@ -186,7 +186,7 @@ def run(home, interactive=True):
                 marker.unlink()
             if time.time()-last_heartbeat > 15 and heartbeat_future is None:
                 names,warning=printer_monitor.poll()
-                heartbeat={'printer_warning':warning,'remote_capable':remote_worker.capable,**update_heartbeat(home)}
+                heartbeat={'printer_warning':warning,'remote_capable':remote_worker.capable,'remote_admin_capable':remote_worker.capable,**update_heartbeat(home)}
                 if names is not None:heartbeat['printers']=names
                 heartbeat_future=metadata_pool.submit(metadata_request,dict(config),'pc/heartbeat',heartbeat)
                 if warning:print('Aviso de impresoras locales:',warning,flush=True)

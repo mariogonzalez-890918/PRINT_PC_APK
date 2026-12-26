@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id),node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 let currentUser={role:'administrador',can_edit_inventory:true,can_delete:true,can_manage_users:true,can_backup:true};
 let catalogs,filters={},page=1,total=0,editing=null,selected=new Map(),current=null,visibleItems=[],selectionEpoch=0,selectedScope='';
-const token=sessionStorage.getItem('jadPrintAdmin')||'';
+let token=sessionStorage.getItem('jadPrintAdmin')||'';
 const currency=cents=>new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format((cents||0)/100);
 function notify(text,error=false){const n=$('quickCatalog')?.open?$('quickNotice'):$('detail').open&&$('dialogNotice')?$('dialogNotice'):$('notice');n.textContent=text;n.hidden=!text;n.classList.toggle('error',error);if(error)n.focus();}
 async function request(path,body){const response=await fetch('/api/admin/ti/'+path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const result=await response.json();if(!response.ok){if(response.status===403&&!result.authenticated){$('auth').hidden=false;$('workspace').hidden=true;}throw Error(result.error||'No se pudo completar la operación.');}return result;}
@@ -42,6 +42,7 @@ $('addUnit').onclick=()=>{if($('units').children.length<100)unitRow();};$('cance
 field($('catalogForm'),'catalog').onchange=catalogFields;$('catalogForm').onsubmit=run(async()=>{await request('catalog',Object.fromEntries(new FormData($('catalogForm'))));field($('catalogForm'),'name').value='';field($('catalogForm'),'code').value='';field($('catalogForm'),'specifications').value='';await loadCatalogs();notify('Catálogo agregado. Ya puedes seleccionarlo en el formulario.');});
 $('export').onclick=run(download);$('reportExcel').onclick=run(download);$('closeDetail').onclick=()=>$('detail').close();
 
-run(async()=>{if(!token){$('auth').hidden=false;return;}const identity=await legacy('me');applyUserRole(identity);await loadCatalogs();resetEntry();catalogFields();await initServiceBridge();await initExtras();await initUsers();await initFleet();await initDetectionAuthorization();initImport();await refresh();$('workspace').hidden=false;})();
+run(async()=>{if(!token)token=await window.printerRemember();if(!token){$('auth').hidden=false;return;}const identity=await legacy('me');applyUserRole(identity);await loadCatalogs();resetEntry();catalogFields();await initServiceBridge();await initExtras();await initUsers();await initFleet();await initDetectionAuthorization();initImport();await refresh();$('workspace').hidden=false;})();
 
 if(location.hash==='#audits')tab('audits');
+if(location.hash==='#maintenance')tab('maintenance');

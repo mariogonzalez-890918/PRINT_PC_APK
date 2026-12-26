@@ -379,7 +379,7 @@ class PrintPanel : Form {
         exiting=true;updateTimer.Stop();tray.Visible=false;tray.Dispose();Close();
     }
     async Task CheckManagedUpdate(){
-        if(!ready||working||updating||hubConfigured||Running(hub)||!Running(agent)||OwnedForms.Length>0)return;
+        if(!ready||working||updating||Running(hub)||!Running(agent)||OwnedForms.Length>0)return;
         updating=true;
         try{
             var data=json.Deserialize<Dictionary<string,object>>(await Bridge("update-ready"));

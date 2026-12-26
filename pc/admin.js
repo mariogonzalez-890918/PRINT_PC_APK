@@ -88,7 +88,7 @@ function deleteDevice(d){if(currentRole!=='administrador')return el('span');cons
  try{const result=await api('admin/device/delete',{id:d.id,confirmation:d.id});await refresh();message('Equipo eliminado: '+d.name+'.'+(result.cancelled?' Trabajos en espera cancelados: '+result.cancelled+'.':'')+(result.cleanup_errors?.length?' Algunos archivos de trabajos cancelados no se pudieron limpiar; revisa el almacenamiento del servidor.':''));}finally{if(b.isConnected)b.disabled=false;}
  });return b;}
 async function refresh(){
- const me=await api('admin/me');currentRole=me.role;if(me.role==='auditor'){location.replace('/ti');return;}$('profileBadge').textContent=me.role_label+' · '+me.email;$('branding').hidden=me.role!=='administrador';$('saveServiceUrl').hidden=me.role!=='administrador';$('serviceUrl').readOnly=me.role!=='administrador';
+ const me=await api('admin/me');currentRole=me.role;$('openRemote').style.display=['administrador','administrador_ti'].includes(me.role)?'inline-flex':'none';if(me.role==='auditor'){location.replace('/ti');return;}$('profileBadge').textContent=me.role_label+' · '+me.email;$('branding').hidden=me.role!=='administrador';$('saveServiceUrl').hidden=me.role!=='administrador';$('serviceUrl').readOnly=me.role!=='administrador';
  const data=await api('admin/state');$('login').hidden=true;$('dashboard').hidden=false;$('account').textContent=data.email;
  renderQuickAssignment(data);
  $('serviceUrl').value=data.service_url||'';
@@ -123,10 +123,10 @@ async function refresh(){
  if(!refresh.anchorShown){revealAnchor();refresh.anchorShown=true;}
 }
 async function pair(role){const r=await api('admin/code',{role});const box=$('pairing');box.replaceChildren(el('p','Registro de '+(role==='pc'?'PC':'tablet o celular')+' · vence en 15 minutos y se usa una vez. Correo: '+$('account').textContent));const code=el('textarea');code.readOnly=true;code.value=r.registration;code.rows=5;code.style.width='100%';code.setAttribute('aria-label','Código de registro completo');const copy=el('button','Copiar código de registro');copy.onclick=async()=>{try{await navigator.clipboard.writeText(code.value);message('Código copiado. Úsalo con el correo registrado en el EXE o APK.');}catch{code.focus();code.select();message('Código seleccionado: cópialo completo con Ctrl+C.');}};box.append(code,copy);}
-$('loginForm').onsubmit=async e=>{e.preventDefault();try{const r=await api('login',{email:$('email').value,password:$('password').value});token=r.token;sessionStorage.setItem('jadPrintAdmin',token);$('password').value='';message('');await refresh();}catch(error){message(error.message);}};
+$('loginForm').onsubmit=async e=>{e.preventDefault();try{const r=await api('login',{email:$('email').value,password:$('password').value,remember:$('rememberLogin').checked});token=r.token;sessionStorage.setItem('jadPrintAdmin',token);$('password').value='';message('');await refresh();}catch(error){message(error.message);}};
 $('addPC').onclick=safely(()=>pair('pc'));$('addTablet').onclick=safely(()=>pair('tablet'));$('refresh').onclick=safely(refresh);
-$('logout').onclick=()=>{sessionStorage.removeItem('jadPrintAdmin');token='';$('dashboard').hidden=true;$('login').hidden=false;message('Sesión cerrada en este navegador.');};
-if(token)safely(refresh)();
+$('logout').onclick=async()=>{try{await api('logout',{});}catch{}sessionStorage.removeItem('jadPrintAdmin');token='';$('dashboard').hidden=true;$('login').hidden=false;message('Sesión cerrada en este navegador.');};
+(async()=>{if(!token)token=await window.printerRemember();if(token)await safely(refresh)();})();
 const refreshLogo=()=>{$('brandLogo').src='/branding/logo?v='+Date.now();};
 $('saveLogo').onclick=safely(async()=>{
  const file=$('logoFile').files[0];if(!file)throw Error('Selecciona una imagen para el logo.');

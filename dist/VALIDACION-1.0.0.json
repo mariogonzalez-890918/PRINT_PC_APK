@@ -1,0 +1,47 @@
+{
+  "version": "1.0.0",
+  "channel": "stable",
+  "python_suite_passed": 239,
+  "post_suite_administration_tests": 10,
+  "post_suite_update_tests": 5,
+  "x86_administration_tests": 10,
+  "browser_ui": "passed: visible module buttons, maintenance navigation, desktop viewer, input and remembered session in a new tab",
+  "packaged_services_integration": "passed",
+  "real_desktop_capture_tested": false,
+  "real_windows_power_actions_tested": false,
+  "real_windows_password_change_tested": false,
+  "hidden_remote_mode": false,
+  "file_transfer_auto_execution": false,
+  "apk_version": "0.6.6",
+  "production_installs": false,
+  "assets": {
+    "PRINTER-TAB-Servidor-1.0.0.exe": {
+      "bytes": 111372567,
+      "sha256": "68efd9e260e0fea6f0a405e6b8700c700841769d951bc23dca8c9508508891fa"
+    },
+    "PRINTER-TAB-Instalador-1.0.0.exe": {
+      "bytes": 32898204,
+      "sha256": "b21d4d3306e70538baea3ea532a736373bccd2b87fa76c2608ea7d10e8cfe11f"
+    },
+    "PRINTER-TAB-Instalador-1.0.0-x86.exe": {
+      "bytes": 26626163,
+      "sha256": "e2dc894ef2559f88afbc7ed06462a22a04d0b12880adf9e3e63dceb352fff691"
+    },
+    "PRINTER-TAB-Android-0.6.6.apk": {
+      "bytes": 324198,
+      "sha256": "c391daa037cc09610a794ea747650eaebc9d461b0b76472608ad10c80166d6e5"
+    },
+    "PRINTER-TAB-Kit-Actualizacion-1.0.0.zip": {
+      "bytes": 58506727,
+      "sha256": "2272b30e782ef20379601fc452e12ca7d5b6e3af1c7cde347aa53d8bdc64a53f"
+    },
+    "GUIA-PRINTER-TAB-1.0.0.md": {
+      "bytes": 6779,
+      "sha256": "c0c80b70347148b9e3af0ef27b37623f2ec640351a969c8bb093cf85a7012e4b"
+    },
+    "Componente-Recuperacion-0.9.5.zip": {
+      "bytes": 7177,
+      "sha256": "df3348c64b1a6eff24968a876cdbbd1d35740f8c81e133fcebf79bb2a91b194e"
+    }
+  }
+}

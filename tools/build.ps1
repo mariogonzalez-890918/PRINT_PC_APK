@@ -1,4 +1,4 @@
-param([switch]$WindowsOnly,[switch]$AndroidOnly,[ValidateSet('x64','x86')][string]$Architecture='x64')
+param([switch]$WindowsOnly,[switch]$AndroidOnly,[switch]$ServerEdition,[ValidateSet('x64','x86')][string]$Architecture='x64')
 $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $cacheRoot = Join-Path $projectRoot '.build'
@@ -51,17 +51,18 @@ if ($Architecture -eq 'x86') {
     $runtimeSource=Join-Path $cacheRoot 'python-x86'
     $sumatraSource=Join-Path $cacheRoot 'sumatra-x86'
     $packageRoot=Join-Path $cacheRoot 'package-x86'
-    $installerName='PRINTER-TAB-Cliente-0.9.6-beta.6-x86'
+    $installerName='PRINTER-TAB-Instalador-1.0.0-x86'
 } else {
     $runtimeSource=Join-Path $cacheRoot 'python'
     $sumatraSource=Join-Path $cacheRoot 'sumatra'
-    $packageRoot=Join-Path $cacheRoot 'package-services-beta-final'
-    $installerName='PRINTER-TAB-Servidor-0.9.6-beta.6'
+    $packageRoot=Join-Path $cacheRoot 'package-client-x64'
+    $installerName='PRINTER-TAB-Instalador-1.0.0'
+    if($ServerEdition){$packageRoot=Join-Path $cacheRoot 'package-services-beta-final';$installerName='PRINTER-TAB-Servidor-1.0.0'}
 }
 if (!(Test-Path -LiteralPath (Join-Path $runtimeSource 'python.exe'))) { throw 'Falta el runtime. Para x86 ejecuta tools/prepare_x86.py primero.' }
 New-Item -ItemType Directory -Force -Path $packageRoot,(Join-Path $packageRoot 'runtime'),(Join-Path $packageRoot 'pc'),(Join-Path $packageRoot 'engine') | Out-Null
 Copy-Item -Path "$runtimeSource\*" -Destination "$packageRoot\runtime" -Recurse -Force
-if ($Architecture -eq 'x64') {
+if ($Architecture -eq 'x64' -and $ServerEdition) {
     $servicesStage=Join-Path $cacheRoot 'services-app'
     if (!(Test-Path -LiteralPath (Join-Path $servicesStage 'runtime\node.exe'))) {throw 'Compila primero el módulo: desde services ejecuta node ../tools/build_services.mjs'}
     New-Item -ItemType Directory -Force -Path (Join-Path $packageRoot 'maintenance') | Out-Null
@@ -95,5 +96,8 @@ if (!(Test-Path -LiteralPath $recoveryStable)) {
 }
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $recoveryStable).Hash -ne '71F49A7455A43010A0D4CDE131DF2B9381B7196C6F9D164552EE49496FC48322') {throw 'El componente estable de recuperación no coincide.'}
 Copy-Item -LiteralPath $recoveryStable -Destination "$packageRoot\RecoveryApply.exe" -Force
-Run-Checked "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" @('/Q',"/DTargetArch=$Architecture","$projectRoot\tools\installer.iss")
+$installerArgs=@('/Q',"/DTargetArch=$Architecture")
+if($ServerEdition){$installerArgs+='/DServerEdition=1'}
+$installerArgs+="$projectRoot\tools\installer.iss"
+Run-Checked "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" $installerArgs
 Get-FileHash -Algorithm SHA256 -LiteralPath "$distRoot\PRINTER-TAB-Android-0.6.6.apk","$distRoot\$installerName.exe" | Format-List

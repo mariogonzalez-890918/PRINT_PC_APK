@@ -1,6 +1,6 @@
 /* Visibility follows server-provided capabilities; the API independently enforces roles. */
 function applyUserRole(identity){
- currentUser=identity;$('roleBadge').textContent=identity.role_label+' · '+identity.email;$('workspace').classList.toggle('auditor',identity.role==='auditor');
+ currentUser=identity;$('inventoryRemote').style.display=identity.can_activate?'inline-flex':'none';$('roleBadge').textContent=identity.role_label+' · '+identity.email;$('workspace').classList.toggle('auditor',identity.role==='auditor');
  for(const n of document.querySelectorAll('[data-edit-only]'))n.hidden=!identity.can_edit_inventory;
  for(const n of document.querySelectorAll('[data-admin-only]'))n.hidden=!identity.can_manage_users;
 }
@@ -19,7 +19,7 @@ async function initFleet(){
  if(!currentUser.can_edit_inventory)return;
  async function refreshFleet(){
   const data=await legacy('updates');$('fleetGuide').textContent=data.bootstrap_required;if(!$('targetVersion').value)$('targetVersion').value=data.version;
-  for(const [id,suffix] of [['bootstrap64',''],['bootstrap32','-x86'],['bootstrapXP','-XP-x86'],['bootstrap7','-Windows7-x86']]){$(id).href=data.releases+'/download/v'+data.version+'/PRINTER-TAB-Instalador-'+data.version+suffix+'.exe';$(id).target='_blank';$(id).rel='noopener';}
+  for(const [id,suffix] of [['bootstrap64',''],['bootstrap32','-x86'],['bootstrapXP','-XP-x86'],['bootstrap7','-Windows7-x86']]){$(id).href=data.releases+'/download/v'+(suffix==='-XP-x86'||suffix==='-Windows7-x86'?'0.9.5':data.version)+'/PRINTER-TAB-Instalador-'+(suffix==='-XP-x86'||suffix==='-Windows7-x86'?'0.9.5':data.version)+suffix+'.exe';$(id).target='_blank';$(id).rel='noopener';}
   $('bootstrapKit').href=data.releases+'/download/v'+data.version+'/PRINTER-TAB-Kit-Actualizacion-'+data.version+'.zip';
   $('fleetRows').replaceChildren();for(const pc of data.devices){const row=node('tr'),cell=node('td'),check=node('input');check.type='checkbox';check.value=pc.id;check.dataset.updatePc='1';check.disabled=!currentUser.can_manage_users||!pc.enabled||!pc.capable||Boolean(pc.server_host);check.setAttribute('aria-label','Homologar '+pc.name);cell.append(check);row.append(cell);for(const value of [pc.name,pc.branch||'Sin sucursal',pc.version||'No reportada',pc.architecture||'Edición anterior',pc.os_name||'Sin reporte; requiere instalación inicial',pc.seen&&Date.now()/1000-pc.seen<60?'Conectada':'Sin conexión reciente',pc.server_host?'Servidor: actualización manual':!pc.capable?'Requiere instalación inicial compatible':(pc.update_status||'Disponible')+' · '+(pc.update_message||'')])row.append(node('td',value));$('fleetRows').append(row);}
   $('fleetAll').checked=false;$('fleetAll').disabled=!currentUser.can_manage_users;

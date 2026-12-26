@@ -30,13 +30,18 @@ class RemoteSupport:
         CREATE TABLE IF NOT EXISTS remote_devices(device TEXT PRIMARY KEY,capable INTEGER NOT NULL,seen REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS remote_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,session TEXT NOT NULL,device TEXT NOT NULL,actor TEXT NOT NULL,event TEXT NOT NULL,detail TEXT NOT NULL,created REAL NOT NULL);
         ''')
+        with service.db() as db:
+            if 'admin_capable' not in {row[1] for row in db.execute('PRAGMA table_info(remote_devices)')}:db.execute('ALTER TABLE remote_devices ADD COLUMN admin_capable INTEGER NOT NULL DEFAULT 0')
+        from remote_tasks import Tasks
+        self.tasks=Tasks(service,self)
 
     def audit(self,session,device,actor,event,detail=''):
         with self.service.db() as db:db.execute('INSERT INTO remote_audit(session,device,actor,event,detail,created) VALUES(?,?,?,?,?,?)',(session,device,actor,event,detail[:200],time.time()))
 
-    def report(self,device,capable,alive=False):
+    def report(self,device,capable,alive=False,admin_capable=None):
         with self.service.db() as db:
-            db.execute('INSERT INTO remote_devices VALUES(?,?,?) ON CONFLICT(device) DO UPDATE SET capable=excluded.capable,seen=excluded.seen',(device,int(capable is True),time.time()))
+            db.execute('INSERT INTO remote_devices(device,capable,seen) VALUES(?,?,?) ON CONFLICT(device) DO UPDATE SET capable=excluded.capable,seen=excluded.seen',(device,int(capable is True),time.time()))
+            if admin_capable is not None:db.execute('UPDATE remote_devices SET admin_capable=? WHERE device=?',(int(admin_capable is True),device))
             if alive:db.execute('UPDATE devices SET seen=? WHERE id=?',(time.time(),device))
 
     def valid(self,session):
@@ -63,14 +68,14 @@ class RemoteSupport:
         with self.lock:
             self.expire()
             with self.service.db() as db:
-                devices=[dict(row) for row in db.execute("SELECT d.id,d.name,d.branch,d.enabled,r.capable,r.seen FROM devices d LEFT JOIN remote_devices r ON r.device=d.id WHERE d.role='pc' ORDER BY d.branch,d.name")]
+                devices=[dict(row) for row in db.execute("SELECT d.id,d.name,d.branch,d.enabled,r.capable,r.admin_capable,r.seen FROM devices d LEFT JOIN remote_devices r ON r.device=d.id WHERE d.role='pc' ORDER BY d.branch,d.name")]
                 history=[dict(row) for row in db.execute('SELECT a.*,d.name FROM remote_audit a LEFT JOIN devices d ON d.id=a.device ORDER BY a.id DESC LIMIT 50')]
             for item in devices:
                 item['online']=bool(item['enabled'] and item['capable'] and time.time()-(item['seen'] or 0)<50)
                 item['busy']=any(s['device']==item['id'] and s['state']!='closed' for s in self.sessions.values())
             try:saved=bool(self.vault.read(user['email']));warning=''
             except ValueError:saved=False;warning='Vuelve a guardar tu credencial en este servidor Windows.'
-            return {'devices':devices,'history':history,'credential_saved':saved,'warning':warning}
+            return {'devices':devices,'history':history,'tasks':self.tasks.history(),'credential_saved':saved,'warning':warning}
 
     def credential(self,user,password,forget=False):
         with self.lock:
@@ -218,6 +223,8 @@ def route(handler,method,path):
             from urllib.parse import parse_qs,urlsplit
             query=parse_qs(urlsplit(handler.path).query)
             result=support.viewer(user,query.get('id',[''])[0],int(query.get('frame',['0'])[0]))
+        elif method=='POST' and action in ('task','send-file'):
+            result=support.tasks.create(user,handler.token(),handler.body_json(14*1024*1024 if action=='send-file' else 16*1024),file_mode=action=='send-file')
         elif method=='POST' and action in ('credential','forget','open','stop','input'):
             body=handler.body_json(20*1024)
             if action=='credential':
@@ -230,7 +237,10 @@ def route(handler,method,path):
             else:result=support.input(user,body)
         else:raise ValueError('Operación de soporte inexistente.')
     elif path=='/api/pc/remote/hint':
-        support.report(pc,True,alive=True);result={'session':support.hint(pc)}
+        from urllib.parse import parse_qs,urlsplit
+        modern=parse_qs(urlsplit(handler.path).query).get('admin',['0'])[0]=='1'
+        support.report(pc,True,alive=True,admin_capable=modern);result={'session':support.hint(pc)}
+        if modern:result['command']=support.tasks.hint(pc)
     else:
         result=support.agent(pc,handler.body_json(1300*1024))
     handler.respond(result)

@@ -471,11 +471,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
-    def respond(self, value, status=200, mime='application/json'):
+    def respond(self, value, status=200, mime='application/json',headers=None):
         data = json.dumps(value, ensure_ascii=False).encode() if mime == 'application/json' else value
         self.send_response(status)
         self.send_header('Content-Type', mime + ('; charset=utf-8' if mime.startswith('text/') else ''))
         self.send_header('Content-Length', str(len(data)))
+        for name,value in (headers or {}).items():self.send_header(name,value)
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('X-Frame-Options', 'DENY')
@@ -551,6 +552,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path.startswith('/api/admin/'):
             from access_control import authorize
             authorize(self,method,path)
+        if path in ('/api/pc/remote-task/claim','/api/pc/remote-task/finish') and method=='POST' or path.startswith('/api/pc/remote/file/') and method=='GET':
+            from remote_tasks import agent_route
+            agent_route(self,path);return
         if path.startswith('/api/admin/remote/') or path=='/api/pc/remote/poll' and method=='POST' or path=='/api/pc/remote/hint' and method=='GET':
             from remote_support import route
             route(self,method,path);return
@@ -564,7 +568,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'0.9.6-beta.6','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'1.0.0','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
         if method=='POST' and path in ('/api/admin/backup-preview','/api/admin/backup-restore'):
             if self.principal['role']!='administrador':raise PermissionError('Solo Superadministrador puede restaurar respaldos.')
@@ -603,9 +607,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if method=='GET' and path=='/ti_services.js':
             self.respond((Path(__file__).parent/'ti_services.js').read_bytes(),mime='text/javascript');return
-        if method=='GET' and path in ('/soporte','/remote.js','/remote.css'):
-            name,mime={'/soporte':('remote.html','text/html'),'/remote.js':('remote.js','text/javascript'),'/remote.css':('remote.css','text/css')}[path]
+        if method=='GET' and path in ('/soporte','/remote.js','/remote.css','/remote_admin.js'):
+            name,mime={'/soporte':('remote.html','text/html'),'/remote.js':('remote.js','text/javascript'),'/remote.css':('remote.css','text/css'),'/remote_admin.js':('remote_admin.js','text/javascript')}[path]
             self.respond((Path(__file__).parent/name).read_bytes(),mime=mime);return
+        if method=='GET' and path=='/remember.js':
+            self.respond((Path(__file__).parent/'remember.js').read_bytes(),mime='text/javascript');return
+        if method=='GET' and path=='/api/session':
+            from http.cookies import SimpleCookie
+            from access_control import principal
+            try:cookie=SimpleCookie(self.headers.get('Cookie',''));remember=cookie.get('printerTabRemember');raw=remember.value if remember else ''
+            except Exception:raw=''
+            user=principal(s,raw) if raw else None
+            if not user:self.respond({'error':'Inicia sesión.'},403);return
+            self.respond(dict(user,token=raw));return
+        if method=='POST' and path=='/api/logout':
+            self.body_json()
+            with s.db() as db:db.execute('DELETE FROM sessions WHERE token=?',(digest(self.token()),))
+            self.respond({'ok':True},headers={'Set-Cookie':'printerTabRemember=; Path=/api/session; HttpOnly; SameSite=Strict; Max-Age=0'});return
         if method=='GET' and path=='/ti_detection.js':
             self.respond((Path(__file__).parent/'ti_detection.js').read_bytes(),mime='text/javascript');return
         if method=='GET' and path in ('/ti','/ti.js','/ti.css','/ti-public.js','/ti_extras.js','/ti_users.js'):
@@ -619,7 +637,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if method == 'POST' and path == '/api/login':
             from access_control import login
             b=self.body_json()
-            self.respond(login(s,b.get('email',''),b.get('password','')))
+            remember=b.get('remember') is True;answer=login(s,b.get('email',''),b.get('password',''),remember)
+            secure='; Secure' if self.headers.get('X-Forwarded-Proto','').lower()=='https' else ''
+            cookie='printerTabRemember='+answer['token']+'; Path=/api/session; HttpOnly; SameSite=Strict; Max-Age=2592000'+secure if remember else 'printerTabRemember=; Path=/api/session; HttpOnly; SameSite=Strict; Max-Age=0'
+            self.respond(answer,headers={'Set-Cookie':cookie})
             return
         if method == 'POST' and path == '/api/enroll':
             b = self.body_json()
@@ -770,7 +791,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 from managed_updates import report_version,pending
                 report_version(s,pc,b)
                 from remote_support import manager
-                support=manager(s);support.report(pc,b.get('remote_capable',False))
+                support=manager(s);support.report(pc,b.get('remote_capable',False),admin_capable=b.get('remote_admin_capable'))
                 self.respond({'ok':True,'inventory_request':s.pending_inventory(pc),'update':pending(s,pc),'remote_session':support.hint(pc),'_connection':s.connection_info(self.server.server_port)})
                 return
             if method=='POST' and path=='/api/pc/update-status':

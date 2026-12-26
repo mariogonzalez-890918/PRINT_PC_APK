@@ -4,6 +4,7 @@ The enrollment server may request a version, never supply executable URLs or has
 Clients independently resolve GitHub's HTTPS release metadata and verify SHA256.
 """
 import hashlib
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -19,7 +20,7 @@ import uuid
 from version import VERSION
 
 REPO='mariogonzalez-890918/PRINT_PC_APK'
-MAX_PACKAGE=100*1024*1024
+MAX_PACKAGE=160*1024*1024
 def version(value):
     if not isinstance(value,str) or not re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)',value):raise ValueError('Versión inválida: usa 0.8.0 o una versión estable posterior.')
     return tuple(map(int,value.split('.')))
@@ -109,7 +110,21 @@ def schedule(service,b):
     return {'scheduled':created,'skipped':skipped}
 def heartbeat(home):
     home=Path(home)
-    return {'app_version':VERSION,'architecture':'x64' if sys.maxsize>2**32 else 'x86','update_capable':os.name=='nt','server_host':(home.parent/'hub/hub.sqlite3').exists(),'os_name':platform.platform()}
+    return {'app_version':VERSION,'architecture':'x64' if sys.maxsize>2**32 else 'x86','update_capable':os.name=='nt','server_host':local_server_active(home),'os_name':platform.platform()}
+
+def local_server_active(home):
+    database=Path(home).parent/'hub/hub.sqlite3'
+    if not database.is_file():return False
+    try:
+        with closing(sqlite3.connect(database.resolve().as_uri()+'?mode=ro',uri=True,timeout=.3)) as db:row=db.execute("SELECT value FROM branding WHERE key='server_id'").fetchone()
+        if not row:return False
+        opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open('http://127.0.0.1:8765/api/health',timeout=.4) as response:data=json.load(response)
+        return data.get('service')=='PRINTER-TAB' and data.get('server_id')==row[0]
+    except urllib.error.URLError as error:
+        reason=error.reason
+        return not (isinstance(reason,ConnectionRefusedError) or getattr(reason,'winerror',None)==10061 or getattr(reason,'errno',None) in (61,111,10061))
+    except (OSError,ValueError,sqlite3.Error):return True
 def stage(home,config,task):
     from agent import atomic_json
     version(task.get('version'))
@@ -133,7 +148,7 @@ def stage(home,config,task):
     finally:temp.unlink(missing_ok=True)
 def safe_to_apply(home):
     home=Path(home)
-    if (home.parent/'hub/hub.sqlite3').exists():return False,'El servidor se actualiza manualmente.'
+    if local_server_active(home):return False,'Detén el servidor local para actualizarlo con su instalador completo.'
     if (home/'inflight.json').exists() or (home.parent/'sender/pending.json').exists():return False,'Esperando confirmar trabajos de impresión.'
     queue=home/'windows/jobs.sqlite3'
     if queue.exists():

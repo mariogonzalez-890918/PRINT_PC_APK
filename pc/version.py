@@ -1,2 +1,2 @@
-VERSION='0.9.6'
-CHANNEL='beta.6'
+VERSION='1.0.0'
+CHANNEL='stable'

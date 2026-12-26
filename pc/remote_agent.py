@@ -24,8 +24,13 @@ class RemoteWorker:
         if not self.capable:return
         local=dict(config)
         def check():
+            from remote_commands import Worker
+            commands=Worker(self.home,self.api)
             while not self.stop.is_set():
-                try:self.start(self.api(local,'pc/remote/hint',timeout=4).get('session'),local)
+                try:
+                    reply=self.api(local,'pc/remote/hint?admin=1',timeout=4)
+                    self.start(reply.get('session'),local)
+                    commands.poll(local,reply.get('command'))
                 except Exception:pass
                 self.stop.wait(3)
         self.beacon=threading.Thread(target=check,name='printer-tab-support-beacon',daemon=True);self.beacon.start()

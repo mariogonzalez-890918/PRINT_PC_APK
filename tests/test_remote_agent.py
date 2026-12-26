@@ -14,7 +14,7 @@ class RemoteAgentTest(unittest.TestCase):
     def test_support_beacon_runs_without_waiting_for_print_loop(self):
         contacted=threading.Event()
         def api(config,path,**kwargs):
-            self.assertEqual('pc/remote/hint',path);contacted.set();return {'session':None}
+            self.assertEqual('pc/remote/hint?admin=1',path);contacted.set();return {'session':None}
         with tempfile.TemporaryDirectory() as temp,patch('remote_agent.subprocess.Popen') as native:
             worker=RemoteWorker(temp,api);worker.capable=True
             worker.watch({'url':'http://127.0.0.1:1'})

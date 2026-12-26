@@ -3,16 +3,19 @@
 #endif
 #if TargetArch == "x86"
   #define PackagePath "..\.build\package-x86"
-  #define InstallerName "PRINTER-TAB-Cliente-0.9.6-beta.6-x86"
-#else
+  #define InstallerName "PRINTER-TAB-Instalador-1.0.0-x86"
+#elif defined(ServerEdition)
   #define PackagePath "..\.build\package-services-beta-final"
-  #define InstallerName "PRINTER-TAB-Servidor-0.9.6-beta.6"
+  #define InstallerName "PRINTER-TAB-Servidor-1.0.0"
+#else
+  #define PackagePath "..\.build\package-client-x64"
+  #define InstallerName "PRINTER-TAB-Instalador-1.0.0"
 #endif
 [Setup]
 AppId={{35063ED7-9DB3-45CD-BE74-BFAF9F15BBE9}
 AppName=PRINTER-TAB
-AppVersion=0.9.6
-AppVerName=PRINTER-TAB 0.9.6-beta.6 (Servicios integrado)
+AppVersion=1.0.0
+AppVerName=PRINTER-TAB 1.0.0 (Soporte remoto y Servicios)
 MinVersion=10.0
 AppPublisher=Área de TI GMP
 DefaultDirName={localappdata}\Programs\PRINTER-TAB
@@ -48,6 +51,7 @@ Source: "{#PackagePath}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdir
 Source: "..\docs\SERVICIOS-MIGRACION-BETA.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\IMPRESION-BETA.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\SOPORTE-REMOTO-BETA.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\docs\PRINTER-TAB-1.0.0.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
