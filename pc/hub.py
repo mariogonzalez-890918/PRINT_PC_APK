@@ -76,6 +76,10 @@ class Service:
         self.ti = Inventory(self)
         from service_bridge import initialize as initialize_service_bridge
         initialize_service_bridge(self)
+        from native_support import initialize as initialize_native_support
+        initialize_native_support(self)
+        from native_access import initialize as initialize_native_access
+        initialize_native_access(self)
 
     @contextmanager
     def db(self):
@@ -552,9 +556,28 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path.startswith('/api/service-bridge/'):
             from service_bridge import external_route
             external_route(self,method,path);return
+        if method=='POST' and path in ('/api/remote/native-login','/api/remote/native-logout'):
+            from native_access import public_route
+            public_route(self,path);return
+        if path in ('/api/admin/remote/native-fleet','/api/admin/remote/native-open','/api/admin/remote/native-remove'):
+            from native_access import principal as native_principal
+            from access_control import principal as root_principal
+            self.principal=root_principal(s,self.token()) or native_principal(s,self.token())
+            from native_support import route
+            route(self,method,path);return
         if path.startswith('/api/admin/'):
             from access_control import authorize
             authorize(self,method,path)
+        if path in ('/api/admin/remote/native-fleet','/api/admin/remote/native-open','/api/admin/remote/native-remove','/api/client/native-register'):
+            from native_support import route
+            route(self,method,path);return
+        if path=='/api/admin/remote/native-password' and method=='POST':
+            from native_access import configure
+            body=self.body_json(4096)
+            if not self.server.auth_allowed(self.client_address[0]):raise PermissionError('Espera un minuto antes de volver a cambiar la clave remota.')
+            try:result=configure(s,self.principal,body)
+            except PermissionError:self.server.auth_failure(self.client_address[0]);raise
+            self.respond(result);return
         if path in ('/api/pc/remote-task/claim','/api/pc/remote-task/finish') and method=='POST' or path.startswith('/api/pc/remote/file/') and method=='GET':
             from remote_tasks import agent_route
             agent_route(self,path);return
@@ -571,7 +594,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'1.0.1','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'1.0.2','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
         if method=='POST' and path in ('/api/admin/backup-preview','/api/admin/backup-restore'):
             if self.principal['role']!='administrador':raise PermissionError('Solo Superadministrador puede restaurar respaldos.')
@@ -610,8 +633,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if method=='GET' and path=='/ti_services.js':
             self.respond((Path(__file__).parent/'ti_services.js').read_bytes(),mime='text/javascript');return
-        if method=='GET' and path in ('/soporte','/remote.js','/remote.css','/remote_admin.js'):
-            name,mime={'/soporte':('remote.html','text/html'),'/remote.js':('remote.js','text/javascript'),'/remote.css':('remote.css','text/css'),'/remote_admin.js':('remote_admin.js','text/javascript')}[path]
+        if method=='GET' and path in ('/soporte','/remote.js','/remote.css','/remote_admin.js','/native_support.js'):
+            name,mime={'/soporte':('remote.html','text/html'),'/remote.js':('remote.js','text/javascript'),'/remote.css':('remote.css','text/css'),'/remote_admin.js':('remote_admin.js','text/javascript'),'/native_support.js':('native_support.js','text/javascript')}[path]
             self.respond((Path(__file__).parent/name).read_bytes(),mime=mime);return
         if method=='GET' and path=='/remember.js':
             self.respond((Path(__file__).parent/'remember.js').read_bytes(),mime='text/javascript');return

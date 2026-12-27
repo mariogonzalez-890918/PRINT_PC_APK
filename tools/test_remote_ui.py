@@ -17,6 +17,8 @@ with tempfile.TemporaryDirectory(prefix='printer-tab-remote-ui-') as temp:
     service=Service(temp);service.create_owner('fixture@example.test','fixture-remote-only')
     with service.db() as db:db.execute('INSERT INTO sessions VALUES(?,?)',(digest('remote-ui-fixture'),time.time()+600))
     pc=service.register_pc('PC de prueba · sin escritorio real',[]);manager(service).report(pc['id'],True,admin_capable=True)
+    from native_support import directory
+    directory(service).register(pc['id'],dict(addresses=['10.82.173.55'],password='native-ui-target-fixture-only',version='fixture; no real provider'))
     image=Image.new('RGB',(800,450),'#e6edf6');ImageDraw.Draw(image).text((40,40),'PRINTER-TAB / QA / SIMULATED DESKTOP',fill='black')
     content=io.BytesIO();image.save(content,'JPEG')
     fixture=Path(temp)/'frame.json';fixture.write_text(__import__('json').dumps({'device':pc['id'],'token':pc['token'],'frame':base64.b64encode(content.getvalue()).decode()}))

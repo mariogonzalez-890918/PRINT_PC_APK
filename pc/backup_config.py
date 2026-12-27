@@ -73,6 +73,7 @@ def restore_file(home,path,confirmation):
                 raise ValueError('El respaldo no contiene una cuenta PRINTER-TAB válida.')
             db.execute('DELETE FROM sessions');db.execute('DELETE FROM codes');db.execute('DELETE FROM grants')
             if 'ti_qr_sessions' in {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}:db.execute('DELETE FROM ti_qr_sessions')
+            if 'native_sessions' in {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}:db.execute('DELETE FROM native_sessions')
             db.execute('UPDATE devices SET enabled=0')
             db.execute("DELETE FROM branding WHERE key IN ('public_url','ti_qr_url')")
             db.execute("UPDATE jobs SET status='unknown',message='Migración: trabajo detenido. Revisar cola de origen antes de reenviar.' WHERE status IN ('queued','claimed')")
@@ -83,6 +84,7 @@ def restore_file(home,path,confirmation):
     return {'ok':True,'message':'Cuenta e inventarios restaurados. Configura la dirección VPN, genera códigos nuevos y vuelve a asignar impresoras.'}
 
 def clear_origin(home,path,confirmation):
+    if (Path(home)/'agent/native-host.bin').exists():raise ValueError('Desactiva primero el soporte nativo de ESTA PC antes de limpiar el origen.')
     if confirmation!='BORRAR ORIGEN':raise ValueError('Escribe BORRAR ORIGEN para confirmar.')
     home=Path(home).absolute()
     if home!=data_home().absolute() or home.is_symlink() or home.is_junction():raise ValueError('Ruta de datos inválida.')
@@ -102,7 +104,10 @@ def clear_origin(home,path,confirmation):
                 name='"'+table.replace('"','""')+'"'
                 if sorted(map(repr,a.execute('SELECT * FROM '+name)))!=sorted(map(repr,b.execute('SELECT * FROM '+name))):raise ValueError('Hay cambios posteriores al respaldo. Exporta uno nuevo con los servicios detenidos.')
         paths=[home/n for n in ('hub','agent','sender','branding') if (home/n).exists()]
+        operator=home/'native-operator.bin'
+        if operator.exists() and (not operator.is_file() or operator.is_symlink()):raise ValueError('La sesión nativa contiene una ruta no admitida; no se limpió el origen.')
         for item in paths:
             if item.is_symlink() or item.is_junction() or item.resolve().parent!=home.resolve():raise ValueError('Ruta enlazada no admitida; no se limpió el origen.')
         for item in paths:shutil.rmtree(item)
+        operator.unlink(missing_ok=True)
     return {'ok':True,'message':'Configuración local eliminada. El respaldo externo permanece disponible; los documentos enviados a Windows deben revisarse en su cola.'}

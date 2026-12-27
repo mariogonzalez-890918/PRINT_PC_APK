@@ -40,7 +40,8 @@ def reset_local(home,scope,confirmation):
         raise ValueError('Ruta de datos no válida para restablecer.')
     backup_root=home.parent/'PRINTER-TAB-Respaldos'
     if backup_root.is_symlink() or backup_root.is_junction():raise ValueError('Ruta de respaldo no válida.')
-    names=['agent','sender','branding']+(['hub'] if scope=='all' else [])
+    if (home/'agent/native-host.bin').exists():raise ValueError('Desactiva primero el soporte nativo de ESTA PC antes de restablecer su vinculación.')
+    names=['agent','sender','branding','native-operator.bin']+(['hub'] if scope=='all' else [])
     sources=[home/name for name in names if (home/name).exists()]
     # Validate all targets before the first move; junctions/links could escape the profile.
     for source in sources:

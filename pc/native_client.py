@@ -1,0 +1,142 @@
+"""Native provider lifecycle. Imported without starting/installing any program."""
+import base64,ctypes,hashlib,ipaddress,json,os,secrets,socket,struct,subprocess,time
+from pathlib import Path
+from remote_vault import protect
+from native_support import addresses
+
+ROOT=Path(__file__).resolve().parent.parent
+ENTROPY=b'PRINTER-TAB-native-operator-v1'
+HOST_ENTROPY=b'PRINTER-TAB-native-host-v1'
+
+def read_sealed(path,entropy):
+    if not path.exists():return None
+    try:return json.loads(protect(path.read_bytes(),entropy,True))
+    except Exception:raise ValueError('Windows no pudo abrir la configuración protegida de soporte de este usuario.') from None
+
+def write_sealed(path,value,entropy):
+    path.parent.mkdir(parents=True,exist_ok=True);temp=path.with_name(path.name+'.'+secrets.token_hex(8)+'.tmp')
+    try:temp.write_bytes(protect(json.dumps(value).encode(),entropy));os.replace(temp,path)
+    finally:temp.unlink(missing_ok=True)
+
+def component():
+    path=ROOT/'native/RustDesk.exe';manifest=ROOT/'native/components.json'
+    if not path.is_file() or not manifest.is_file():raise ValueError('Instala el paquete completo 1.0.2 para incluir el componente nativo.')
+    meta=json.loads(manifest.read_text('utf-8'));arch='x64' if struct.calcsize('P')==8 else 'x86'
+    if hashlib.sha256(path.read_bytes()).hexdigest()!=meta[arch]['sha256']:raise ValueError('El componente nativo no coincide con su versión oficial. Reinstala PRINTER-TAB.')
+    return path
+
+def local_addresses():
+    found=[]
+    for item in socket.getaddrinfo(socket.gethostname(),None,socket.AF_INET):
+        ip=ipaddress.IPv4Address(item[4][0])
+        if not (ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_multicast) and str(ip) not in found:found.append(str(ip))
+    return addresses(found[:8])
+
+def command(exe,args,timeout=20):
+    try:
+        result=subprocess.run([str(exe),*args],capture_output=True,timeout=timeout,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        if result.returncode:raise ValueError()
+        return result.stdout.decode('utf-8',errors='replace').strip()
+    except Exception:raise ValueError('El componente nativo no confirmó la configuración. Revisa su instalación y los permisos de administrador.') from None
+
+def installed():
+    for key in ('ProgramW6432','ProgramFiles','ProgramFiles(x86)'):
+        base=os.environ.get(key)
+        if base:
+            path=Path(base)/'RustDesk/rustdesk.exe'
+            if path.is_file() and not path.is_symlink() and not path.parent.is_junction():return path
+    raise ValueError('RustDesk no quedó instalado. Revisa los permisos y vuelve a preparar este equipo.')
+
+def wait_listener():
+    deadline=time.monotonic()+10
+    while time.monotonic()<deadline:
+        try:
+            with socket.create_connection(('127.0.0.1',21118),timeout=.3):return
+        except OSError:time.sleep(.2)
+    raise ValueError('El componente no abrió el puerto 21118. Revisa su servicio y vuelve a preparar esta PC; no se marcó como preparada en la consola.')
+
+def prepare(home):
+    from agent import api
+    config_path=home/'agent/agent.json'
+    if not config_path.exists():raise ValueError('Primero vincula esta PC a PRINTER-TAB.')
+    config=json.loads(config_path.read_text('utf-8'))
+    if os.name!='nt' or not ctypes.windll.shell32.IsUserAnAdmin():raise ValueError('Abre PRINTER-TAB como administrador una vez para preparar el componente de esta PC.')
+    # Validate registration before installing or changing local remote-access settings.
+    api(config,'client/printers',timeout=5)
+    state_path=home/'agent/native-host.bin';state=read_sealed(state_path,HOST_ENTROPY)
+    if state and state.get('device')!=config.get('id'):raise ValueError('El soporte pertenece a otra vinculación. Desactívalo antes de registrar esta PC otra vez.')
+    password=state['password'] if state else secrets.token_urlsafe(27)
+    exe=component();command(exe,['--silent-install'],90);exe=installed()
+    # Dedicated direct-LAN/VPN configuration; no public rendezvous/login dependency.
+    command(exe,['--option','direct-server','N'])
+    options={'custom-rendezvous-server':'127.0.0.1:21116','relay-server':'127.0.0.1:21117','approve-mode':'password','verification-method':'use-permanent-password','enable-privacy-mode':'N','enable-block-input':'N','allow-remote-config-modification':'N','enable-terminal':'N','enable-remote-restart':'Y','direct-access-port':'21118'}
+    command(exe,['--password',password])
+    for key,value in options.items():command(exe,['--option',key,value])
+    ips=local_addresses()
+    # Only local subnets and the VPN ranges in this installation; never an Any-IP rule.
+    scopes=['LocalSubnet','10.0.0.0/8','26.0.0.0/8']
+    scopes.extend(str(ipaddress.ip_network(ip+'/24',strict=False)) for ip in ips)
+    rule='PRINTER-TAB Soporte nativo LAN VPN'
+    # Replace only this product's rule, never an existing Windows/user rule.
+    try:command('netsh.exe',['advfirewall','firewall','delete','rule','name='+rule])
+    except ValueError:pass
+    command(ROOT/'PRINTER-TAB.exe',['--native-firewall',str(exe),','.join(dict.fromkeys(scopes))])
+    state={'device':config['id'],'password':password,'addresses':ips,'version':'1.5.5','ready':False}
+    write_sealed(state_path,state,HOST_ENTROPY)
+    command(exe,['--option','direct-server','Y']);wait_listener()
+    state['ready']=True;write_sealed(state_path,state,HOST_ENTROPY)
+    api(config,'client/native-register',state,timeout=8)
+    return {'ok':True,'message':'Soporte nativo preparado y registrado. Conexión directa LAN/VPN; conserva el indicador del componente.','addresses':ips}
+
+def disable(home):
+    exe=installed();command(exe,['--option','direct-server','N'])
+    command('netsh.exe',['advfirewall','firewall','delete','rule','name=PRINTER-TAB Soporte nativo LAN VPN'])
+    (home/'agent/native-host.bin').unlink(missing_ok=True)
+    return {'ok':True,'message':'Acceso directo nativo desactivado en esta PC. Retira también su registro en la consola si vas a asignarla otra vez.'}
+
+def reachable(ips,port=21118):
+    for ip in addresses(ips):
+        try:
+            with socket.create_connection((ip,port),timeout=.7):return ip+':'+str(port)
+        except OSError:pass
+    raise ValueError('No se puede llegar al componente nativo. Verifica que ambos equipos compartan LAN o VPN y que esté preparado el puerto 21118.')
+
+def bridge(home,data):
+    from agent import api
+    from network_config import normalize_url
+    from transport import verify
+    op=data.get('action');cache=home/'native-operator.bin'
+    if op=='prepare':return prepare(home)
+    if op=='disable':return disable(home)
+    if op=='forget':
+        config=read_sealed(cache,ENTROPY)
+        try:
+            if config:api(config,'remote/native-logout',{},timeout=5)
+        finally:cache.unlink(missing_ok=True)
+        return {'ok':True}
+    if op=='login':
+        cache.unlink(missing_ok=True)
+        url=normalize_url(data.get('url',''));identity=verify(url,None,4)
+        config={'url':url,'server_id':identity,'token':''}
+        reply=api(config,'remote/native-login',{'email':data.get('email'),'password':data.get('password'),'remember':True},timeout=8);config['token']=reply['token']
+        fleet=api(config,'admin/remote/native-fleet',timeout=8)
+        config['email']=data.get('email','');write_sealed(cache,config,ENTROPY)
+        return dict(fleet,email=config['email'],url=config['url'])
+    config=read_sealed(cache,ENTROPY)
+    if not config:raise ValueError('Inicia sesión con tu correo de TI y contraseña de SOPORTE REMOTO.')
+    if data.get('server_id') and data['server_id']!=config.get('server_id'):raise ValueError('El enlace pertenece a otro servidor. Inicia sesión en la cuenta correcta.')
+    if op=='list':return dict(api(config,'admin/remote/native-fleet',timeout=8),email=config.get('email',''),url=config['url'])
+    if op=='remove':return api(config,'admin/remote/native-remove',{'device':data.get('device')},timeout=8)
+    if op=='connect':
+        value=api(config,'admin/remote/native-open',{'device':data.get('device'),'files':data.get('files') is True},timeout=8)
+        target=reachable(value['addresses']);exe=component()
+        try:subprocess.Popen([str(exe),'--file-transfer' if value['files'] else '--connect',target,'--password',value['password']],cwd=exe.parent,close_fds=True)
+        except Exception:raise ValueError('No se pudo abrir la ventana del componente nativo.') from None
+        return {'ok':True,'message':'Se abrió el cliente nativo para '+value['name']+'. Revisa su ventana para confirmar la conexión.'}
+    raise ValueError('Operación nativa no válida.')
+
+def refresh(home,config,api):
+    state=read_sealed(Path(home)/'native-host.bin',HOST_ENTROPY)
+    if not state or state.get('ready') is not True:return
+    if state.get('device')!=config.get('id'):return
+    state['addresses']=local_addresses();api(config,'client/native-register',state,timeout=5)

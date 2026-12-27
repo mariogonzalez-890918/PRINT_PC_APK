@@ -19,6 +19,7 @@ class Launcher {
     }
     // Keep dependency/JIT loading inside the guarded call, including constructor field initializers.
     [MethodImpl(MethodImplOptions.NoInlining)] static void Run(string[] args) {
+        if(args.Length==3&&args[0]=="--native-firewall"){Environment.ExitCode=NativeFirewall.Run(args[1],args[2]);return;}
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         if(args.Length==2&&args[0]=="--windows-queues"){Environment.ExitCode=WindowsQueueHelper.Run(args[1]);return;}
@@ -124,6 +125,8 @@ class PrintPanel : Form {
         Button(assignmentRow,"Asignar a equipos",()=>AssignPrinters(),205);
         Button(assignmentRow,"Imprimir archivo",()=>PrintRemote(),180);
         Button(assignmentRow,"Inventario / Excel",()=>OpenConsole("#inventory"),180);layout.Controls.Add(assignmentRow,0,4);
+        Button(assignmentRow,"Soporte técnico",()=>OpenNativeSupport(""),170);
+        layout.RowStyles[4].Height=115;assignmentRow.AutoScroll=true;
         var tools=new FlowLayoutPanel {Dock=DockStyle.Fill};
         Button(tools,"Logo / icono / contraseña",()=>OpenConsole("#branding"),240);
         Button(tools,"Minimizar a bandeja",()=>{Hide();tray.Visible=true;},200);
@@ -137,7 +140,7 @@ class PrintPanel : Form {
         var menu=new ContextMenuStrip();menu.Items.Add("Abrir PRINTER-TAB",null,(s,e)=>Restore());menu.Items.Add("Salir",null,(s,e)=>ExitPanel());tray.ContextMenuStrip=menu;
         FormClosing+=(s,e)=>{if(!exiting){e.Cancel=true;Hide();tray.ShowBalloonTip(2500,"PRINTER-TAB","Continúa en la bandeja de Windows. Usa Salir para detener los componentes.",ToolTipIcon.Info);}};
         Activated+=async(s,e)=>{if(ready&&!working)await LoadStatus();};
-        Shown+=async(s,e)=>{try{await LoadStatus();if(initial=="hub")await StartHub();else if(initial=="agent")await StartAgent();}catch(Exception ex){ShowError(ex.Message);}finally{ready=true;}};
+        Shown+=async(s,e)=>{try{await LoadStatus();if(initial=="hub")await StartHub();else if(initial=="agent")await StartAgent();else if(initial.StartsWith("printer-tab://support",StringComparison.OrdinalIgnoreCase))OpenNativeSupport(initial);}catch(Exception ex){ShowError(ex.Message);}finally{ready=true;}};
         updateTimer.Tick+=async(s,e)=>await CheckManagedUpdate();updateTimer.Start();
     }
     Button Button(Control row,string title,Func<Task> action,int width=190) {
@@ -165,6 +168,7 @@ class PrintPanel : Form {
             if(p.ExitCode!=0)throw new Exception((output+" "+error).Trim());return output.Trim();
         }});
     }
+    void OpenNativeSupport(string link){new NativeSupportPanel(data=>Bridge("native-support",data),consoleUrl,email,link).Show(this);}
     async Task LoadStatus() {
         working=true;
         try {

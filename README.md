@@ -1,6 +1,6 @@
 # PRINTER-TAB
 
-**PRINTER-TAB 1.0.1 estable:** soporte en ventana independiente con canal continuo, imagen más ligera y teclado/ratón sin esperar otra captura. Conserva impresión, inventario, Servicios, envío de archivos y actualización de clientes. [Instalación y uso de la versión estable](docs/PRINTER-TAB-1.0.1.md). Actualiza servidor y PC destino para aprovechar el canal rápido; las guías anteriores permanecen como historial.
+**PRINTER-TAB 1.0.2 estable:** panel de Soporte técnico nativo en Windows y Android, con RustDesk incluido, conexión directa LAN/VPN y contraseña remota independiente. Conserva impresión, inventario, QR y Servicios. [Instalación y preparación del ecosistema de TI](docs/PRINTER-TAB-1.0.2.md).
 
 **APK Android 0.6.5:** [Descargar actualización](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/download/android-v0.6.5/PRINTER-TAB-Android-0.6.5.apk). Servidor y clientes Windows estables: [0.9.5](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/tag/v0.9.5).
 

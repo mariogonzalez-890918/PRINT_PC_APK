@@ -3,19 +3,19 @@
 #endif
 #if TargetArch == "x86"
   #define PackagePath "..\.build\package-x86"
-  #define InstallerName "PRINTER-TAB-Instalador-1.0.1-x86"
+  #define InstallerName "PRINTER-TAB-Instalador-1.0.2-x86"
 #elif defined(ServerEdition)
   #define PackagePath "..\.build\package-services-beta-final"
-  #define InstallerName "PRINTER-TAB-Servidor-1.0.1"
+  #define InstallerName "PRINTER-TAB-Servidor-1.0.2"
 #else
   #define PackagePath "..\.build\package-client-x64"
-  #define InstallerName "PRINTER-TAB-Instalador-1.0.1"
+  #define InstallerName "PRINTER-TAB-Instalador-1.0.2"
 #endif
 [Setup]
 AppId={{35063ED7-9DB3-45CD-BE74-BFAF9F15BBE9}
 AppName=PRINTER-TAB
-AppVersion=1.0.1
-AppVerName=PRINTER-TAB 1.0.1 (Soporte remoto y Servicios)
+AppVersion=1.0.2
+AppVerName=PRINTER-TAB 1.0.2 (Soporte remoto y Servicios)
 MinVersion=10.0
 AppPublisher=Área de TI GMP
 DefaultDirName={localappdata}\Programs\PRINTER-TAB
@@ -37,6 +37,12 @@ UsePreviousGroup=no
 UninstallDisplayIcon={app}\PRINTER-TAB.exe
 CloseApplications=yes
 SetupLogging=yes
+ChangesAssociations=yes
+
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\printer-tab"; ValueType: string; ValueName: ""; ValueData: "URL:PRINTER-TAB Soporte técnico"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\printer-tab"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\printer-tab\shell\open\command"; ValueType: string; ValueData: """{app}\PRINTER-TAB.exe"" ""%1"""
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
@@ -51,7 +57,7 @@ Source: "{#PackagePath}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdir
 Source: "..\docs\SERVICIOS-MIGRACION-BETA.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\IMPRESION-BETA.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\SOPORTE-REMOTO-BETA.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\docs\PRINTER-TAB-1.0.1.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\docs\PRINTER-TAB-1.0.2.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 

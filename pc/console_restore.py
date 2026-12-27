@@ -43,7 +43,7 @@ def restore(service,content,expected,confirmation):
                 origins={r['token']:dict(r) for r in current.execute('SELECT * FROM ti_qr_origins')}
             with stage.db() as db:
                 db.execute('DELETE FROM owner');db.execute('INSERT INTO owner('+','.join(owner)+') VALUES('+','.join('?' for _ in owner)+')',tuple(owner.values()))
-                for table in ('sessions','staff_sessions','ti_qr_sessions','codes','grants'):db.execute('DELETE FROM '+table)
+                for table in ('sessions','staff_sessions','ti_qr_sessions','native_sessions','codes','grants'):db.execute('DELETE FROM '+table)
                 db.execute('UPDATE devices SET enabled=0')
                 db.execute("UPDATE jobs SET status='unknown',message='Respaldo restaurado. No reenviar automáticamente.' WHERE status IN ('queued','claimed')")
                 db.execute("UPDATE inventory_requests SET status='complete'")

@@ -8,9 +8,11 @@
   <uses-feature android:name="android.hardware.camera.any" android:required="false" />
   <uses-feature android:name="android.hardware.camera" android:required="false" />
   <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+  <queries><package android:name="com.carriez.flutter_hbb"/></queries>
   <application android:label="PRINTER-TAB" android:icon="@drawable/icon" android:allowBackup="false" android:usesCleartextTraffic="true" android:supportsRtl="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
     <service android:name=".PendingPrintJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
     <activity android:name=".LiveQrScannerActivity" android:exported="false"/>
+    <activity android:name=".TechnicalSupportActivity" android:exported="false"/>
     <activity android:name=".QrReaderActivity" android:label="PRINTER-TAB · Leer QR por VPN" android:exported="true">
       <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
     </activity>

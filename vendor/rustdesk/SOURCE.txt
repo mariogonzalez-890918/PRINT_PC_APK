@@ -1,0 +1,7 @@
+RustDesk 1.5.5, unmodified official binaries.
+License: GNU AGPL v3.
+Corresponding source and build instructions: https://github.com/rustdesk/rustdesk/tree/1.5.5
+Obtain with git clone --recurse-submodules --branch 1.5.5 https://github.com/rustdesk/rustdesk.git
+Release binaries: https://github.com/rustdesk/rustdesk/releases/tag/1.5.5
+Pinned SHA256: tools/native-components.json
+PRINTER-TAB is a separate controller using the documented CLI and URI interface.

@@ -1,0 +1,7 @@
+{
+  "version": "1.5.5",
+  "source": "https://github.com/rustdesk/rustdesk/tree/1.5.5",
+  "x64": {"name":"rustdesk-1.5.5-x86_64.exe","sha256":"24102101febd3cecd44a31b015c36221bb21bd5369a580435252b43353888cd9"},
+  "x86": {"name":"rustdesk-1.5.5-x86-sciter.exe","sha256":"dca7952826f226cded9840240f47064acfa851dcfaadfb7d34db6cc46617b1d2"},
+  "android": {"name":"rustdesk-1.5.5-universal-signed.apk","sha256":"29480c1083e07729482b9cc1f57e6305a1629b615767d3aa853e9d2ab58e7e12"}
+}

@@ -24,6 +24,7 @@ class RemoteWorker:
         if not self.capable:return
         local=dict(config)
         def check():
+            native_seen=0
             from remote_commands import Worker
             commands=Worker(self.home,self.api)
             while not self.stop.is_set():
@@ -31,6 +32,10 @@ class RemoteWorker:
                     reply=self.api(local,'pc/remote/hint?admin=1',timeout=4)
                     self.start(reply.get('session'),local)
                     commands.poll(local,reply.get('command'))
+                    if time.monotonic()-native_seen>60:
+                        native_seen=time.monotonic()
+                        from native_client import refresh
+                        refresh(self.home,local,self.api)
                 except Exception:pass
                 self.stop.wait(3)
         self.beacon=threading.Thread(target=check,name='printer-tab-support-beacon',daemon=True);self.beacon.start()

@@ -8,12 +8,15 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 
 def main():
     parser = argparse.ArgumentParser(description='PRINTER-TAB · Consola y agente de impresión')
-    parser.add_argument('mode',nargs='?',choices=['hub','agent','status','configure-hub','configure-agent','admin-login','admin-state','admin-grants','admin-code','publish-printers','client-state','client-send','publish-client','reset-local','export-backup','restore-backup','clear-origin','windows-queues','update-ready'])
+    parser.add_argument('mode',nargs='?',choices=['native-support','hub','agent','status','configure-hub','configure-agent','admin-login','admin-state','admin-grants','admin-code','publish-printers','client-state','client-send','publish-client','reset-local','export-backup','restore-backup','clear-origin','windows-queues','update-ready'])
     parser.add_argument('--headless',action='store_true')
     args = parser.parse_args()
     mode = args.mode
     from app_paths import data_home
     home = data_home()
+    if mode=='native-support':
+        from native_client import bridge
+        print(json.dumps(bridge(home,json.loads(sys.stdin.readline()))));return
     if mode=='update-ready':
         from managed_updates import ready
         print(json.dumps(ready(home/'agent')));return
