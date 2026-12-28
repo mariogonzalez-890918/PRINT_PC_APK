@@ -71,6 +71,10 @@ class UpdateTest(unittest.TestCase):
             active=home/'remote-active.json';active.write_text('synthetic active support')
             self.assertFalse(updates.ready(home)['ready'])
             os.utime(active,(time.time()-30,time.time()-30));self.assertTrue(updates.ready(home)['ready']);active.unlink()
+            automatic=home/'native-auto-progress.json'
+            for phase in ('awaiting_admin','installing'):
+                automatic.write_text(json.dumps({'state':phase,'updated':time.time()}));self.assertFalse(updates.ready(home)['ready'])
+            automatic.write_text(json.dumps({'state':'installing','updated':time.time()-1000}));self.assertTrue(updates.ready(home)['ready']);automatic.unlink()
             Path(record['installer']).write_bytes(b'tampered')
             with self.assertRaises(ValueError):updates.ready(home)
             with patch.object(updates,'release_assets',return_value=[dict(self.metadata(),digest='sha256:'+'0'*64)]),patch.object(updates.urllib.request,'build_opener',return_value=Opener()):

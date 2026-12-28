@@ -53,13 +53,13 @@ if ($Architecture -eq 'x86') {
     $runtimeSource=Join-Path $cacheRoot 'python-x86'
     $sumatraSource=Join-Path $cacheRoot 'sumatra-x86'
     $packageRoot=Join-Path $cacheRoot 'package-x86'
-    $installerName='PRINTER-TAB-Instalador-1.0.2-x86'
+    $installerName='PRINTER-TAB-Instalador-1.0.3-x86'
 } else {
     $runtimeSource=Join-Path $cacheRoot 'python'
     $sumatraSource=Join-Path $cacheRoot 'sumatra'
     $packageRoot=Join-Path $cacheRoot 'package-client-x64'
-    $installerName='PRINTER-TAB-Instalador-1.0.2'
-    if($ServerEdition){$packageRoot=Join-Path $cacheRoot 'package-services-beta-final';$installerName='PRINTER-TAB-Servidor-1.0.2'}
+    $installerName='PRINTER-TAB-Instalador-1.0.3'
+    if($ServerEdition){$packageRoot=Join-Path $cacheRoot 'package-services-beta-final';$installerName='PRINTER-TAB-Servidor-1.0.3'}
 }
 if (!(Test-Path -LiteralPath (Join-Path $runtimeSource 'python.exe'))) { throw 'Falta el runtime. Para x86 ejecuta tools/prepare_x86.py primero.' }
 New-Item -ItemType Directory -Force -Path $packageRoot,(Join-Path $packageRoot 'runtime'),(Join-Path $packageRoot 'pc'),(Join-Path $packageRoot 'engine') | Out-Null
@@ -84,7 +84,7 @@ Copy-Item -LiteralPath $sumatraExe.FullName -Destination "$packageRoot\engine\Su
 Copy-Item -LiteralPath "$projectRoot\vendor\newtonsoft-json\Newtonsoft.Json.dll" -Destination "$packageRoot\Newtonsoft.Json.dll" -Force
 Copy-Item -LiteralPath "$projectRoot\vendor\newtonsoft-json\LICENSE.md" -Destination "$packageRoot\Newtonsoft.Json-LICENSE.md" -Force
 Copy-Item -LiteralPath (Join-Path $sumatraSource 'COPYING') -Destination "$packageRoot\engine\COPYING" -Force
-Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture",'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',"/reference:$projectRoot\vendor\newtonsoft-json\Newtonsoft.Json.dll","/win32icon:$projectRoot\pc\app.ico","/out:$packageRoot\PRINTER-TAB.exe","$projectRoot\tools\Launcher.cs","$projectRoot\tools\JsonCodec.cs","$projectRoot\tools\NativeSupportPanel.cs","$projectRoot\tools\NativeFirewall.cs")
+Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture",'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',"/reference:$projectRoot\vendor\newtonsoft-json\Newtonsoft.Json.dll","/win32icon:$projectRoot\pc\app.ico","/out:$packageRoot\PRINTER-TAB.exe","$projectRoot\tools\Launcher.cs","$projectRoot\tools\JsonCodec.cs","$projectRoot\tools\NativeSupportPanel.cs","$projectRoot\tools\NativeFirewall.cs","$projectRoot\tools\NativeAutoSetup.cs")
 Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture","/out:$packageRoot\UpdateApply.exe","$projectRoot\tools\UpdateApply.cs")
 Run-Checked 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' @('/nologo','/target:winexe',"/platform:$Architecture",'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',"/out:$packageRoot\RemoteNotice.exe","$projectRoot\tools\RemoteNotice.cs")
 $recoveryCache=Join-Path $cacheRoot 'downloads\recovery-stable'

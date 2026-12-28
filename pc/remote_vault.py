@@ -11,7 +11,7 @@ class Blob(ctypes.Structure):
     _fields_=[('size',wintypes.DWORD),('data',ctypes.POINTER(ctypes.c_ubyte))]
 
 
-def protect(content,entropy,decrypt=False):
+def protect(content,entropy,decrypt=False,machine=False):
     if os.name!='nt':raise ValueError('Guardar credenciales de soporte requiere un servidor Windows.')
     crypt=ctypes.WinDLL('crypt32',use_last_error=True)
     kernel=ctypes.WinDLL('kernel32',use_last_error=True)
@@ -22,7 +22,8 @@ def protect(content,entropy,decrypt=False):
     function.argtypes=[ctypes.POINTER(Blob),ctypes.c_void_p,ctypes.POINTER(Blob),ctypes.c_void_p,ctypes.c_void_p,wintypes.DWORD,ctypes.POINTER(Blob)]
     function.restype=wintypes.BOOL
     kernel.LocalFree.argtypes=[ctypes.c_void_p];kernel.LocalFree.restype=ctypes.c_void_p
-    if not function(ctypes.byref(incoming),None,ctypes.byref(optional),None,None,1,ctypes.byref(out)):
+    flags=1|(4 if machine and not decrypt else 0)
+    if not function(ctypes.byref(incoming),None,ctypes.byref(optional),None,None,flags,ctypes.byref(out)):
         raise ValueError('Windows no pudo abrir la credencial protegida. Vuelve a guardarla con el usuario que ejecuta este servidor.')
     try:return ctypes.string_at(out.data,out.size)
     finally:kernel.LocalFree(ctypes.cast(out.data,ctypes.c_void_p))

@@ -8,10 +8,18 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 
 def main():
     parser = argparse.ArgumentParser(description='PRINTER-TAB · Consola y agente de impresión')
-    parser.add_argument('mode',nargs='?',choices=['native-support','hub','agent','status','configure-hub','configure-agent','admin-login','admin-state','admin-grants','admin-code','publish-printers','client-state','client-send','publish-client','reset-local','export-backup','restore-backup','clear-origin','windows-queues','update-ready'])
+    parser.add_argument('mode',nargs='?',choices=['native-auto','native-support','hub','agent','status','configure-hub','configure-agent','admin-login','admin-state','admin-grants','admin-code','publish-printers','client-state','client-send','publish-client','reset-local','export-backup','restore-backup','clear-origin','windows-queues','update-ready'])
     parser.add_argument('--headless',action='store_true')
     args = parser.parse_args()
     mode = args.mode
+    if mode=='native-auto':
+        data=json.loads(sys.stdin.readline())
+        from native_auto import privileged,run
+        if data.get('action')=='privileged':result=privileged(data.get('job'))
+        else:
+            from app_paths import data_home
+            result=run(data_home(),data)
+        print(json.dumps(result));return
     from app_paths import data_home
     home = data_home()
     if mode=='native-support':

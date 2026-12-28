@@ -55,17 +55,8 @@ def wait_listener():
         except OSError:time.sleep(.2)
     raise ValueError('El componente no abrió el puerto 21118. Revisa su servicio y vuelve a preparar esta PC; no se marcó como preparada en la consola.')
 
-def prepare(home):
-    from agent import api
-    config_path=home/'agent/agent.json'
-    if not config_path.exists():raise ValueError('Primero vincula esta PC a PRINTER-TAB.')
-    config=json.loads(config_path.read_text('utf-8'))
+def configure_machine(password):
     if os.name!='nt' or not ctypes.windll.shell32.IsUserAnAdmin():raise ValueError('Abre PRINTER-TAB como administrador una vez para preparar el componente de esta PC.')
-    # Validate registration before installing or changing local remote-access settings.
-    api(config,'client/printers',timeout=5)
-    state_path=home/'agent/native-host.bin';state=read_sealed(state_path,HOST_ENTROPY)
-    if state and state.get('device')!=config.get('id'):raise ValueError('El soporte pertenece a otra vinculación. Desactívalo antes de registrar esta PC otra vez.')
-    password=state['password'] if state else secrets.token_urlsafe(27)
     exe=component();command(exe,['--silent-install'],90);exe=installed()
     # Dedicated direct-LAN/VPN configuration; no public rendezvous/login dependency.
     command(exe,['--option','direct-server','N'])
@@ -81,17 +72,42 @@ def prepare(home):
     try:command('netsh.exe',['advfirewall','firewall','delete','rule','name='+rule])
     except ValueError:pass
     command(ROOT/'PRINTER-TAB.exe',['--native-firewall',str(exe),','.join(dict.fromkeys(scopes))])
+    command(exe,['--option','direct-server','Y']);wait_listener()
+    return ips
+
+def prepare(home):
+    from agent import api
+    config_path=home/'agent/agent.json'
+    if not config_path.exists():raise ValueError('Primero vincula esta PC a PRINTER-TAB.')
+    config=json.loads(config_path.read_text('utf-8'))
+    # Validate registration before installing or changing local remote-access settings.
+    api(config,'client/printers',timeout=5)
+    state_path=home/'agent/native-host.bin';state=read_sealed(state_path,HOST_ENTROPY)
+    if state and state.get('device')!=config.get('id'):raise ValueError('El soporte pertenece a otra vinculación. Desactívalo antes de registrar esta PC otra vez.')
+    password=state['password'] if state else secrets.token_urlsafe(27)
+    ips=local_addresses()
     state={'device':config['id'],'password':password,'addresses':ips,'version':'1.5.5','ready':False}
     write_sealed(state_path,state,HOST_ENTROPY)
-    command(exe,['--option','direct-server','Y']);wait_listener()
+    ips=configure_machine(password);state['addresses']=ips
     state['ready']=True;write_sealed(state_path,state,HOST_ENTROPY)
     api(config,'client/native-register',state,timeout=8)
+    (home/'agent/native-auto-disabled.json').unlink(missing_ok=True)
     return {'ok':True,'message':'Soporte nativo preparado y registrado. Conexión directa LAN/VPN; conserva el indicador del componente.','addresses':ips}
 
 def disable(home):
+    from agent import atomic_json
+    (home/'agent').mkdir(parents=True,exist_ok=True)
+    config_path=home/'agent/agent.json'
+    config=json.loads(config_path.read_text('utf-8')) if config_path.exists() else {}
+    atomic_json(home/'agent/native-auto-disabled.json',{'device':config.get('id'),'disabled':True})
     exe=installed();command(exe,['--option','direct-server','N'])
     command('netsh.exe',['advfirewall','firewall','delete','rule','name=PRINTER-TAB Soporte nativo LAN VPN'])
     (home/'agent/native-host.bin').unlink(missing_ok=True)
+    if config:
+        try:
+            from agent import api
+            api(config,'client/native-auto-status',{'state':'disabled'},timeout=4)
+        except Exception:pass
     return {'ok':True,'message':'Acceso directo nativo desactivado en esta PC. Retira también su registro en la consola si vas a asignarla otra vez.'}
 
 def reachable(ips,port=21118):
@@ -139,4 +155,5 @@ def refresh(home,config,api):
     state=read_sealed(Path(home)/'native-host.bin',HOST_ENTROPY)
     if not state or state.get('ready') is not True:return
     if state.get('device')!=config.get('id'):return
+    if state.get('server_id') and state['server_id']!=config.get('server_id'):return
     state['addresses']=local_addresses();api(config,'client/native-register',state,timeout=5)

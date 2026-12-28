@@ -3,19 +3,19 @@
 #endif
 #if TargetArch == "x86"
   #define PackagePath "..\.build\package-x86"
-  #define InstallerName "PRINTER-TAB-Instalador-1.0.2-x86"
+  #define InstallerName "PRINTER-TAB-Instalador-1.0.3-x86"
 #elif defined(ServerEdition)
   #define PackagePath "..\.build\package-services-beta-final"
-  #define InstallerName "PRINTER-TAB-Servidor-1.0.2"
+  #define InstallerName "PRINTER-TAB-Servidor-1.0.3"
 #else
   #define PackagePath "..\.build\package-client-x64"
-  #define InstallerName "PRINTER-TAB-Instalador-1.0.2"
+  #define InstallerName "PRINTER-TAB-Instalador-1.0.3"
 #endif
 [Setup]
 AppId={{35063ED7-9DB3-45CD-BE74-BFAF9F15BBE9}
 AppName=PRINTER-TAB
-AppVersion=1.0.2
-AppVerName=PRINTER-TAB 1.0.2 (Soporte remoto y Servicios)
+AppVersion=1.0.3
+AppVerName=PRINTER-TAB 1.0.3 (Soporte remoto y Servicios)
 MinVersion=10.0
 AppPublisher=Área de TI GMP
 DefaultDirName={localappdata}\Programs\PRINTER-TAB
@@ -57,7 +57,7 @@ Source: "{#PackagePath}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdir
 Source: "..\docs\SERVICIOS-MIGRACION-BETA.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\IMPRESION-BETA.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\SOPORTE-REMOTO-BETA.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\docs\PRINTER-TAB-1.0.2.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\docs\PRINTER-TAB-1.0.3.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
@@ -78,7 +78,12 @@ Type: files; Name: "{userprograms}\JAD Print\Agente de impresión.lnk"
 Type: files; Name: "{userprograms}\JAD Print\Desinstalar JAD Print.lnk"
 
 [Run]
+Filename: "{app}\PRINTER-TAB.exe"; Parameters: "--native-auto-start"; Flags: nowait runasoriginaluser
+#ifdef ServerEdition
+Filename: "{app}\PRINTER-TAB.exe"; Parameters: "hub"; Description: "Abrir PRINTER-TAB e iniciar el servidor"; Flags: nowait postinstall skipifsilent
+#else
 Filename: "{app}\PRINTER-TAB.exe"; Description: "Abrir PRINTER-TAB"; Flags: nowait postinstall skipifsilent
+#endif
 
 
 [Code]

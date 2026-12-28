@@ -19,6 +19,8 @@ class Launcher {
     }
     // Keep dependency/JIT loading inside the guarded call, including constructor field initializers.
     [MethodImpl(MethodImplOptions.NoInlining)] static void Run(string[] args) {
+        if(args.Length==1&&args[0]=="--native-auto-start"){try{NativeAutoSetup.Run(AppDomain.CurrentDomain.BaseDirectory,false);}catch{}return;}
+        if(args.Length==2&&args[0]=="--native-auto-elevated"){Environment.ExitCode=NativeAutoSetup.Elevated(AppDomain.CurrentDomain.BaseDirectory,args[1]);return;}
         if(args.Length==3&&args[0]=="--native-firewall"){Environment.ExitCode=NativeFirewall.Run(args[1],args[2]);return;}
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -91,6 +93,7 @@ class PrintPanel : Form {
     readonly NotifyIcon tray=new NotifyIcon();
     Button startHub,startAgent;
     bool updating=false;readonly Timer updateTimer=new Timer {Interval=15000};
+    bool nativeAutoBusy;string nativeAutoMessage="";
     public PrintPanel(string initialMode) {
         initial=initialMode;
         Text="PRINTER-TAB · Panel de impresión";MinimumSize=new Size(740,700);Size=new Size(850,810);
@@ -141,7 +144,8 @@ class PrintPanel : Form {
         FormClosing+=(s,e)=>{if(!exiting){e.Cancel=true;Hide();tray.ShowBalloonTip(2500,"PRINTER-TAB","Continúa en la bandeja de Windows. Usa Salir para detener los componentes.",ToolTipIcon.Info);}};
         Activated+=async(s,e)=>{if(ready&&!working)await LoadStatus();};
         Shown+=async(s,e)=>{try{await LoadStatus();if(initial=="hub")await StartHub();else if(initial=="agent")await StartAgent();else if(initial.StartsWith("printer-tab://support",StringComparison.OrdinalIgnoreCase))OpenNativeSupport(initial);}catch(Exception ex){ShowError(ex.Message);}finally{ready=true;}};
-        updateTimer.Tick+=async(s,e)=>await CheckManagedUpdate();updateTimer.Start();
+        updateTimer.Tick+=async(s,e)=>{await CheckManagedUpdate();await AutoNative();};updateTimer.Start();
+        Shown+=async(s,e)=>await AutoNative();
     }
     Button Button(Control row,string title,Func<Task> action,int width=190) {
         var b=new Button {Text=title,Width=width,Height=44,Margin=new Padding(0,4,10,4),FlatStyle=FlatStyle.Flat,BackColor=Color.White};
@@ -169,6 +173,7 @@ class PrintPanel : Form {
         }});
     }
     void OpenNativeSupport(string link){new NativeSupportPanel(data=>Bridge("native-support",data),consoleUrl,email,link).Show(this);}
+    async Task AutoNative(){if(nativeAutoBusy||exiting)return;nativeAutoBusy=true;try{var value=await Task.Run(()=>NativeAutoSetup.Run(root,false));string message=Convert.ToString(value["message"]);if(message!=nativeAutoMessage){nativeAutoMessage=message;Append("Soporte automático: "+message);}}catch(Exception error){if(error.Message!=nativeAutoMessage){nativeAutoMessage=error.Message;Append("Soporte automático pendiente: "+error.Message);}}finally{nativeAutoBusy=false;}}
     async Task LoadStatus() {
         working=true;
         try {
