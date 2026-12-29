@@ -594,7 +594,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'1.1.2','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'1.1.3','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
         if method=='POST' and path in ('/api/admin/backup-preview','/api/admin/backup-restore'):
             if self.principal['role']!='administrador':raise PermissionError('Solo Superadministrador puede restaurar respaldos.')
@@ -685,6 +685,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if method=='GET' and path=='/api/admin/updates':
                 from managed_updates import fleet
                 self.respond(fleet(s));return
+            if method=='POST' and path=='/api/admin/updates/policy':
+                from managed_updates import set_policy
+                self.respond(set_policy(s,self.body_json()));return
             if method=='POST' and path=='/api/admin/updates/check':
                 from managed_updates import check_release
                 self.respond(check_release(self.body_json()));return

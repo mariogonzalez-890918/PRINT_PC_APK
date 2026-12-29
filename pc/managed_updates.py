@@ -28,6 +28,7 @@ def initialize(service):
     with service.db() as db:db.executescript('''
     CREATE TABLE IF NOT EXISTS device_versions(device TEXT PRIMARY KEY,version TEXT,architecture TEXT,capable INTEGER,server_host INTEGER,seen REAL);
     CREATE TABLE IF NOT EXISTS managed_updates(id TEXT PRIMARY KEY,device TEXT,version TEXT,status TEXT,message TEXT,created REAL,updated REAL);
+    CREATE TABLE IF NOT EXISTS fleet_update_policy(id INTEGER PRIMARY KEY CHECK(id=1),version TEXT NOT NULL,enabled INTEGER NOT NULL,updated REAL NOT NULL);
     ''')
     with service.db() as db:
         if 'os_name' not in [r[1] for r in db.execute('PRAGMA table_info(device_versions)')]:db.execute("ALTER TABLE device_versions ADD COLUMN os_name TEXT NOT NULL DEFAULT ''")
@@ -40,6 +41,7 @@ def report_version(service,device,body):
         db.execute('INSERT INTO device_versions(device,version,architecture,capable,server_host,seen,os_name) VALUES(?,?,?,?,?,?,?) ON CONFLICT(device) DO UPDATE SET version=excluded.version,architecture=excluded.architecture,capable=excluded.capable,server_host=excluded.server_host,seen=excluded.seen,os_name=excluded.os_name',(device,v,arch,int(capable),int(server_host),time.time(),str(body.get('os_name',''))[:120]))
         for task in db.execute("SELECT id,version FROM managed_updates WHERE device=? AND status NOT IN ('completed','error')",(device,)):
             if version(v)>=version(task['version']):db.execute("UPDATE managed_updates SET status='completed',message='Nueva versión confirmada por el agente',updated=? WHERE id=?",(time.time(),task['id']))
+        ensure_policy(db,device)
 def pending(service,device):
     with service.db() as db:r=db.execute("SELECT id,version,status FROM managed_updates WHERE device=? AND status NOT IN ('completed','error') ORDER BY created DESC LIMIT 1",(device,)).fetchone()
     return dict(r) if r else None
@@ -59,7 +61,50 @@ def fleet(service):
         (SELECT status FROM managed_updates u WHERE u.device=d.id ORDER BY created DESC LIMIT 1) AS update_status,
         (SELECT message FROM managed_updates u WHERE u.device=d.id ORDER BY created DESC LIMIT 1) AS update_message
         FROM devices d LEFT JOIN device_versions v ON v.device=d.id WHERE d.role='pc' ORDER BY d.branch,d.name''')]
-    return {'version':VERSION,'devices':rows,'releases':'https://github.com/'+REPO+'/releases','bootstrap_required':'Los clientes anteriores a 0.8.0 necesitan primero instalación manual; XP/Windows 7 usan su edición legacy.'}
+    with service.db() as db:policy=policy_state(db)
+    for row in rows:row['policy_status']=policy_status(row,policy)
+    return {'version':VERSION,'devices':rows,'policy':policy,'releases':'https://github.com/'+REPO+'/releases','bootstrap_required':'Actualiza todas desde esta consola. Clientes compatibles anteriores a 1.1.2 necesitan su agente activo; desde 1.1.2 basta el panel o bandeja. Las órdenes esperan a las PCs desconectadas. Ediciones sin actualizador y XP/7 requieren atención inicial compatible.'}
+def policy_state(db):
+    row=db.execute('SELECT version,enabled,updated FROM fleet_update_policy WHERE id=1').fetchone()
+    return dict(row) if row else {'version':'','enabled':0,'updated':0}
+
+def policy_status(row,policy):
+    if not policy['enabled']:return ''
+    if not row['enabled']:return 'Equipo desactivado: excluido'
+    if row['server_host']:return 'Servidor central: usa su instalador completo'
+    if not row['version']:return 'Esperando que el agente informe versión y arquitectura'
+    if not row['capable']:return 'Edición sin actualización automática: requiere atención inicial'
+    if version(row['version'])>=version(policy['version']):return 'Versión objetivo confirmada'
+    if row['update_status']=='error':return 'Requiere revisión; usa Reintentar fallidas tras corregir la causa'
+    return 'Orden persistente; espera la conexión del agente o panel compatible'
+
+def ensure_policy(db,device,retry=False):
+    policy=policy_state(db)
+    if not policy['enabled']:return False
+    row=db.execute("SELECT d.enabled,v.* FROM devices d LEFT JOIN device_versions v ON v.device=d.id WHERE d.id=? AND d.role='pc'",(device,)).fetchone()
+    if not row or not row['enabled'] or not row['capable'] or row['server_host'] or row['architecture'] not in ('x64','x86') or not row['version'] or version(row['version'])>=version(policy['version']):return False
+    if db.execute("SELECT 1 FROM managed_updates WHERE device=? AND status NOT IN ('completed','error')",(device,)).fetchone():return False
+    if not retry and db.execute("SELECT 1 FROM managed_updates WHERE device=? AND version=? AND status='error'",(device,policy['version'])).fetchone():return False
+    now=time.time();db.execute('INSERT INTO managed_updates VALUES(?,?,?,?,?,?,?)',(str(uuid.uuid4()),device,policy['version'],'queued','Actualización de todas las PCs: esperando conexión del cliente',now,now));return True
+
+def set_policy(service,body):
+    enabled=body.get('enabled')
+    if type(enabled) is not bool:raise ValueError('Indica si la actualización de toda la flota está activa.')
+    if not enabled:
+        with service.lock,service.db() as db:db.execute('UPDATE fleet_update_policy SET enabled=0,updated=? WHERE id=1',(time.time(),))
+        return {'ok':True,'scheduled':0,'message':'No se asignarán nuevas órdenes automáticas. Las ya enviadas continúan su curso.'}
+    target=body.get('version');version(target)
+    # Validate both packages once before persisting the desired version. Clients
+    # still resolve and verify the fixed official release themselves.
+    assets=release_assets(target)
+    for arch in ('x64','x86'):package(assets,target,arch)
+    created=0
+    with service.lock,service.db() as db:
+        db.execute('INSERT INTO fleet_update_policy VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET version=excluded.version,enabled=excluded.enabled,updated=excluded.updated',(target,1,time.time()))
+        for row in db.execute("SELECT id FROM devices WHERE role='pc'").fetchall():created+=int(ensure_policy(db,row['id'],body.get('retry_failed') is True))
+    return {'ok':True,'scheduled':created,'message':str(created)+' órdenes creadas. La versión objetivo queda guardada para las PCs compatibles que se conecten después.'}
+
+
 class SafeRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,newurl):
         p=urllib.parse.urlsplit(newurl)

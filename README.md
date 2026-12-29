@@ -1,6 +1,6 @@
 # PRINTER-TAB
 
-**PRINTER-TAB 1.1.2 estable:** RealVNC existente sin pedir clave VNC, actualización desde el panel sin activar impresión y avisos de actualización en la APK 0.7.1. [Instalación, permisos y conexión](docs/PRINTER-TAB-1.1.2.md).
+**PRINTER-TAB 1.1.3 estable:** botón **Actualizar todas las PCs** con versión objetivo persistente para clientes conectados, desconectados y nuevos. Actualiza el servidor y administra el despliegue desde la consola. Se conservan RealVNC y la APK 0.7.1. [Pasos, compatibilidad y reintentos](docs/PRINTER-TAB-1.1.3.md).
 
 **APK Android 0.6.5:** [Descargar actualización](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/download/android-v0.6.5/PRINTER-TAB-Android-0.6.5.apk). Servidor y clientes Windows estables: [0.9.5](https://github.com/mariogonzalez-890918/PRINT_PC_APK/releases/tag/v0.9.5).
 
