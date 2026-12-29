@@ -29,10 +29,10 @@ def execute(action,payload):
     if action=='users':return 'completed','Usuarios locales consultados.',{'users':local_users()}
     if action in ('restart','shutdown','cancel_shutdown'):
         system=Path(os.environ['SystemRoot'])/'System32'/'shutdown.exe'
-        args=[str(system),'/a'] if action=='cancel_shutdown' else [str(system),'/r' if action=='restart' else '/s','/t','60','/c','PRINTER-TAB: operación solicitada por el administrador.']
+        args=[str(system),'/a'] if action=='cancel_shutdown' else [str(system),'/r' if action=='restart' else '/s','/t','1','/c','PRINTER-TAB: operación solicitada por el administrador.']
         outcome=subprocess.run(args,capture_output=True,timeout=12,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         if outcome.returncode:raise ValueError('Windows rechazó la operación. Verifica permisos de administrador o si hay un apagado programado.')
-        return 'submitted','Windows recibió la cancelación.' if action=='cancel_shutdown' else 'Windows recibió la operación, programada en 60 segundos.',{}
+        return 'submitted','Windows recibió la cancelación.' if action=='cancel_shutdown' else 'Windows recibió la operación, programada en 1 segundo.',{}
     if action=='password':
         name=payload['username']
         if name.casefold() not in {n.casefold() for n in local_users()}:raise ValueError('La cuenta seleccionada no es una cuenta local disponible.')

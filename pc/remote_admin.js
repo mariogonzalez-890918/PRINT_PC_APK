@@ -10,7 +10,7 @@ function updateWindowsUsers(){const result=fleetTasks.find(t=>t.device===$('admi
 $('adminPc').onchange=updateWindowsUsers;
 function selectedAdminPc(){const pc=devices.find(p=>p.id===$('adminPc').value);if(!pc||!pc.admin_capable||!pc.online)throw Error('Selecciona una PC actualizada y conectada.');return pc;}
 async function task(action,extra={},route='task'){
- const pc=selectedAdminPc();if(['shutdown','restart'].includes(action)&&!confirm((action==='shutdown'?'Apagar':'Reiniciar')+' '+pc.name+' en 60 segundos. Guarda los documentos. Puedes cancelar durante esa espera. ¿Continuar?'))return;
+ const pc=selectedAdminPc();if(['shutdown','restart'].includes(action)&&!confirm((action==='shutdown'?'Apagar':'Reiniciar')+' '+pc.name+' en 1 segundo después de recibir la orden. Se pueden perder cambios sin guardar. ¿Continuar?'))return;
  if(action==='password'&&!confirm('¿Cambiar la contraseña de la cuenta local seleccionada en '+pc.name+'?'))return;
  const answer=await api(route,{device:pc.id,action,confirmation:pc.name,...extra});notice('Operación registrada. Se ejecutará una vez al recibirla la PC.');await refresh();
  let attempts=0;const poll=async()=>{try{await refresh();const item=fleetTasks.find(t=>t.id===answer.id);if(item&&['queued','claimed'].includes(item.state)&&++attempts<65)setTimeout(poll,3000);}catch(e){notice(e.message,true);}};setTimeout(poll,1500);

@@ -111,11 +111,20 @@ def disable(home):
     return {'ok':True,'message':'Acceso directo nativo desactivado en esta PC. Retira también su registro en la consola si vas a asignarla otra vez.'}
 
 def reachable(ips,port=21118):
-    for ip in addresses(ips):
+    from concurrent.futures import ThreadPoolExecutor,as_completed
+    candidates=addresses(ips)
+    def probe(ip):
         try:
             with socket.create_connection((ip,port),timeout=.7):return ip+':'+str(port)
-        except OSError:pass
+        except OSError:return None
+    # Probe all registered LAN/VPN routes together, rather than accumulating
+    # a separate timeout for each unavailable adapter. No credentials sent here.
+    with ThreadPoolExecutor(max_workers=len(candidates)) as pool:
+        for result in as_completed([pool.submit(probe,ip) for ip in candidates]):
+            target=result.result()
+            if target:return target
     raise ValueError('No se puede llegar al componente nativo. Verifica que ambos equipos compartan LAN o VPN y que esté preparado el puerto 21118.')
+
 
 def bridge(home,data):
     from agent import api

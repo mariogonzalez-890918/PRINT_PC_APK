@@ -97,11 +97,14 @@ class AgentAdministrationTest(unittest.TestCase):
             worker=Worker(temp,api);worker.poll({},dict(id='c'*32));self.assertEqual(data,(Path(temp)/'support-files'/('c'*32)/'fixture.txt').read_bytes());execute.assert_not_called()
 
     @unittest.skipUnless(os.name=='nt','Administración Windows')
-    def test_power_command_uses_fixed_executable_and_cancel_delay(self):
+    def test_power_commands_use_fixed_executable_and_one_second_delay(self):
         from windows_admin import execute
         with patch('windows_admin.subprocess.run',return_value=types.SimpleNamespace(returncode=0)) as run:
-            state,_,_=execute('shutdown',{});self.assertEqual('submitted',state)
-            self.assertIn('60',run.call_args.args[0]);self.assertNotIn('shell',run.call_args.kwargs)
+            for action,flag in [('shutdown','/s'),('restart','/r')]:
+                state,detail,_=execute(action,{});self.assertEqual('submitted',state)
+                args=run.call_args.args[0]
+                self.assertEqual(flag,args[1]);self.assertEqual('1',args[args.index('/t')+1])
+                self.assertIn('1 segundo',detail);self.assertNotIn('shell',run.call_args.kwargs)
             execute('cancel_shutdown',{});self.assertEqual('/a',run.call_args.args[0][1])
     @unittest.skipUnless(os.name=='nt','Administración Windows')
     def test_password_api_is_explicitly_bound_to_local_computer_not_logon_domain(self):
