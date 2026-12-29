@@ -1,0 +1,4 @@
+TightVNC 2.8.91 unmodified MSI and portable viewer, GNU GPL v2 or later.
+Corresponding complete source included in Releases: TightVNC-2.8.91-source.zip
+Official source: https://www.tightvnc.com/download/2.8.91/tightvnc-2.8.91-src-gpl.zip
+The PRINTER-TAB controller is separate and invokes the official binaries.

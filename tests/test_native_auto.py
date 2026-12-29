@@ -16,7 +16,7 @@ class AutoTest(unittest.TestCase):
         self.home=Path(self.temp.name)/'automatic-user';(self.home/'agent').mkdir(parents=True)
         self.config=dict(id=self.pc['id'],token=self.pc['token'],url=self.base,server_id=self.service.server_id())
         (self.home/'agent/agent.json').write_text(json.dumps(self.config),'utf-8')
-        self.component=patch.object(native,'component',return_value=Path('synthetic-component.exe'));self.component.start()
+        self.component=patch.object(auto.vnc,'component',return_value=Path('synthetic-component.exe'));self.component.start()
         self.acl=patch.object(native,'command',return_value='');self.mock_acl=self.acl.start()
         self.existing=patch.object(auto,'existing_provider',return_value=False);self.existing.start()
         self.suspend=[]
@@ -31,7 +31,7 @@ class AutoTest(unittest.TestCase):
         self.assertEqual(self.begin()['state'],'busy')
         auto.run(self.home,{'action':'progress','state':'installing'});self.assertEqual(self.begin()['state'],'busy')
         with patch.object(native,'configure_machine') as install:
-            self.assertTrue(auto.privileged(path)['ok']);install.assert_called_once_with(value['password'])
+            self.assertTrue(auto.privileged(path)['ok']);install.assert_called_once_with(value['password'],'vnc')
         with patch.object(native,'local_addresses',return_value=['10.82.173.55']):self.assertEqual(auto.finish(self.home,str(path))['state'],'ready')
         self.assertFalse(path.exists());self.assertTrue(next(r for r in directory(self.service).fleet()['devices'] if r['id']==self.pc['id'])['native_ready'])
         state=native.read_sealed(self.home/'agent/native-host.bin',native.HOST_ENTROPY);self.assertEqual(state['password'],value['password'])
@@ -81,6 +81,25 @@ class AutoTest(unittest.TestCase):
         with patch.object(native.ctypes.windll.shell32,'IsUserAnAdmin',return_value=0):
             with self.assertRaises(ValueError):auto.privileged(result['job'])
         self.mock_acl.assert_not_called()
+    def test_upgrade_to_vnc_preserves_legacy_secret_and_archive(self):
+        old={'device':self.pc['id'],'password':'synthetic-existing-credential-123456','addresses':['26.18.148.50'],'version':'1.5.5','ready':True}
+        native.write_sealed(self.home/'agent/native-host.bin',old,native.HOST_ENTROPY)
+        directory(self.service).register(self.pc['id'],old)
+        result=self.begin();self.assertEqual('needs_setup',result['state'])
+        self.assertEqual(old['password'],auto.job(result['job'])['password'])
+        self.assertEqual(old,native.read_sealed(self.home/'agent/native-host-rustdesk.bin',native.HOST_ENTROPY))
+        with patch.object(native,'local_addresses',return_value=['26.18.148.50']):auto.finish(self.home,result['job'])
+        row=next(r for r in directory(self.service).fleet()['devices'] if r['id']==self.pc['id']);self.assertEqual('vnc',row['provider'])
+    def test_old_hub_cannot_relabel_legacy_endpoint_as_vnc(self):
+        old={'device':self.pc['id'],'password':'synthetic-existing-credential-123456','ready':True}
+        native.write_sealed(self.home/'agent/native-host.bin',old,native.HOST_ENTROPY)
+        with patch('agent.api',return_value={'auto_setup':True,'server_id':self.service.server_id()}):self.assertEqual('waiting_server',self.begin()['state'])
+        self.assertEqual(old,native.read_sealed(self.home/'agent/native-host.bin',native.HOST_ENTROPY));self.mock_acl.assert_not_called()
+    def test_existing_external_vnc_is_not_overwritten_during_upgrade(self):
+        old={'device':self.pc['id'],'password':'synthetic-existing-credential-123456','ready':True}
+        native.write_sealed(self.home/'agent/native-host.bin',old,native.HOST_ENTROPY)
+        with patch.object(auto,'existing_provider',return_value=True):self.assertEqual('external',self.begin()['state'])
+        self.assertEqual(old,native.read_sealed(self.home/'agent/native-host.bin',native.HOST_ENTROPY));self.mock_acl.assert_not_called()
     def test_older_server_has_clear_message_and_cannot_start_elevation(self):
         from agent import ApiFailure
         with patch('agent.api',side_effect=ApiFailure(404,'Synthetic missing route')):

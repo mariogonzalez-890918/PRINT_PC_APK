@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -22,6 +23,8 @@ class Launcher {
         if(args.Length==1&&args[0]=="--native-auto-start"){try{NativeAutoSetup.Run(AppDomain.CurrentDomain.BaseDirectory,false);}catch{}return;}
         if(args.Length==2&&args[0]=="--native-auto-elevated"){Environment.ExitCode=NativeAutoSetup.Elevated(AppDomain.CurrentDomain.BaseDirectory,args[1]);return;}
         if(args.Length==3&&args[0]=="--native-firewall"){Environment.ExitCode=NativeFirewall.Run(args[1],args[2]);return;}
+        if(args.Length==1&&new[]{"--vnc-configure","--vnc-enable","--vnc-disable","--vnc-viewer","--vnc-encode"}.Contains(args[0])){Environment.ExitCode=VncTools.Run(args[0]);return;}
+        if(args.Length==3&&args[0]=="--vnc-firewall"){Environment.ExitCode=NativeFirewall.Run(args[1],args[2],true);return;}
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         if(args.Length==2&&args[0]=="--windows-queues"){Environment.ExitCode=WindowsQueueHelper.Run(args[1]);return;}

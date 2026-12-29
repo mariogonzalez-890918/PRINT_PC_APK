@@ -1,0 +1,30 @@
+{
+  "version": "2.8.91",
+  "source": "https://www.tightvnc.com/download/2.8.91/tightvnc-2.8.91-src-gpl.zip",
+  "x64": {
+    "files": {
+      "TightVNC.msi": "1e62d0c6a61ea0cbe8427c1ed4a926e84c53b0da85bf97056bd2261a88ac8bf8",
+      "tvnviewer.exe": "89ac9dd4ecf606ff1777d803d0489ebe2d9ad35bb62189f42317c667b83d7087"
+    },
+    "url": "https://www.tightvnc.com/download/2.8.91/tightvnc-2.8.91-gpl-setup-64bit.msi"
+  },
+  "x86": {
+    "files": {
+      "TightVNC.msi": "c01ddb25c8551fad3181b82e87079d3864914b5854bf4eaad3bc40d7186f4ca0",
+      "tvnviewer.exe": "8398834ae399fb66179807238bdc670cbf462f6d8db0b7c27835cad22d6129b4"
+    },
+    "url": "https://www.tightvnc.com/download/2.8.91/tightvnc-2.8.91-gpl-setup-32bit.msi"
+  },
+  "android": {
+    "version": "2.22.3",
+    "sha256": "71c752dab6c948c0e1ea06916f2ffd484bbc7c57a48af0ee05a718aca3adab8b",
+    "signer": "79a7b6922e8a4f32050c93665f671736b5879f98a773031e55a19efffc36aeb9",
+    "url": "https://github.com/bk138/droidVNC-NG/releases/download/v2.22.3/droidvnc-ng-2.22.3.apk"
+  },
+  "novnc": {
+    "version": "1.7.0",
+    "commit": "9e7def8",
+    "url": "https://github.com/novnc/noVNC/tree/v1.7.0",
+    "archive_sha256": "4a50f4d33bf8379d20052f684a0d0f4e00cb1db371a5b21e15099c1f707198e0"
+  }
+}

@@ -54,7 +54,7 @@ class NativeTest(unittest.TestCase):
         def command(exe,args,timeout=20):calls.append((str(exe),args));return ''
         api=MagicMock(return_value={'printers':[]})
         with patch('agent.api',api),patch.object(client.ctypes.windll.shell32,'IsUserAnAdmin',return_value=1),patch.object(client,'component',return_value=Path('synthetic-bundled.exe')),patch.object(client,'installed',return_value=Path('synthetic-installed.exe')),patch.object(client,'local_addresses',return_value=['10.82.173.55','192.178.0.55']),patch.object(client,'wait_listener'),patch.object(client,'command',side_effect=command):
-            result=client.prepare(home);self.assertTrue(result['ok'])
+            result=client.prepare(home,provider='rustdesk');self.assertTrue(result['ok'])
         state=client.read_sealed(home/'agent/native-host.bin',client.HOST_ENTROPY);self.assertGreaterEqual(len(state['password']),24)
         self.assertNotIn(state['password'].encode(),(home/'agent/native-host.bin').read_bytes())
         self.assertIn(('synthetic-installed.exe',['--option','custom-rendezvous-server','127.0.0.1:21116']),calls)

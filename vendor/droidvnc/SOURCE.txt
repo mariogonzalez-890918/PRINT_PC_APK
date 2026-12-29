@@ -1,0 +1,4 @@
+droidVNC-NG 2.22.3 official unmodified APK, GNU GPL v2.
+Source and build: https://github.com/bk138/droidVNC-NG/tree/v2.22.3
+Clone recursively at tag v2.22.3 and run gradlew assembleRelease.
+Original identity and session/capture indications retained.

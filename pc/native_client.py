@@ -55,7 +55,10 @@ def wait_listener():
         except OSError:time.sleep(.2)
     raise ValueError('El componente no abrió el puerto 21118. Revisa su servicio y vuelve a preparar esta PC; no se marcó como preparada en la consola.')
 
-def configure_machine(password):
+def configure_machine(password,provider='rustdesk'):
+    if provider=='vnc':
+        from vnc_client import configure_machine as configure_vnc
+        return configure_vnc(password)
     if os.name!='nt' or not ctypes.windll.shell32.IsUserAnAdmin():raise ValueError('Abre PRINTER-TAB como administrador una vez para preparar el componente de esta PC.')
     exe=component();command(exe,['--silent-install'],90);exe=installed()
     # Dedicated direct-LAN/VPN configuration; no public rendezvous/login dependency.
@@ -75,7 +78,7 @@ def configure_machine(password):
     command(exe,['--option','direct-server','Y']);wait_listener()
     return ips
 
-def prepare(home):
+def prepare(home,provider='vnc'):
     from agent import api
     config_path=home/'agent/agent.json'
     if not config_path.exists():raise ValueError('Primero vincula esta PC a PRINTER-TAB.')
@@ -88,7 +91,7 @@ def prepare(home):
     ips=local_addresses()
     state={'device':config['id'],'password':password,'addresses':ips,'version':'1.5.5','ready':False}
     write_sealed(state_path,state,HOST_ENTROPY)
-    ips=configure_machine(password);state['addresses']=ips
+    ips=configure_machine(password,provider);state['addresses']=ips;state['provider']=provider;state['version']='2.8.91' if provider=='vnc' else '1.5.5'
     state['ready']=True;write_sealed(state_path,state,HOST_ENTROPY)
     api(config,'client/native-register',state,timeout=8)
     (home/'agent/native-auto-disabled.json').unlink(missing_ok=True)
@@ -100,8 +103,14 @@ def disable(home):
     config_path=home/'agent/agent.json'
     config=json.loads(config_path.read_text('utf-8')) if config_path.exists() else {}
     atomic_json(home/'agent/native-auto-disabled.json',{'device':config.get('id'),'disabled':True})
-    exe=installed();command(exe,['--option','direct-server','N'])
+    host=read_sealed(home/'agent/native-host.bin',HOST_ENTROPY)
+    if host and host.get('provider')=='vnc':
+        from vnc_client import helper
+        helper('disable',host['password'])
+    else:
+        exe=installed();command(exe,['--option','direct-server','N'])
     command('netsh.exe',['advfirewall','firewall','delete','rule','name=PRINTER-TAB Soporte nativo LAN VPN'])
+    command('netsh.exe',['advfirewall','firewall','delete','rule','name=PRINTER-TAB VNC LAN VPN'])
     (home/'agent/native-host.bin').unlink(missing_ok=True)
     if config:
         try:
@@ -131,6 +140,19 @@ def bridge(home,data):
     from network_config import normalize_url
     from transport import verify
     op=data.get('action');cache=home/'native-operator.bin'
+    if op=='adopt-vnc':
+        config_path=home/'agent/agent.json'
+        if not config_path.exists():raise ValueError('Vincula primero esta PC.')
+        config=json.loads(config_path.read_text('utf-8'));secret=data.get('password','')
+        if not isinstance(secret,str) or len(secret)!=8 or not secret.isascii() or any(ord(c)<33 for c in secret):raise ValueError('Escribe los 8 caracteres de la contraseña VNC existente.')
+        status=api(config,'client/native-status',timeout=6)
+        if not status.get('supports_vnc'):raise ValueError('Actualiza primero el servidor.')
+        if config.get('server_id') and status['server_id']!=config['server_id']:raise ValueError('El servidor cambió.')
+        ips=local_addresses();reachable(ips,5900)
+        state={'device':config['id'],'server_id':status['server_id'],'password':secret,'addresses':ips,'provider':'vnc','version':'VNC existente','ready':True,'external':True}
+        api(config,'client/native-register',state,timeout=8);write_sealed(home/'agent/native-host.bin',state,HOST_ENTROPY)
+        (home/'agent/native-auto-disabled.json').unlink(missing_ok=True)
+        return {'ok':True,'message':'Servidor VNC existente registrado. No se cambió su configuración; la contraseña se comprobará al conectar.'}
     if op=='prepare':return prepare(home)
     if op=='disable':return disable(home)
     if op=='forget':
@@ -154,7 +176,11 @@ def bridge(home,data):
     if op=='remove':return api(config,'admin/remote/native-remove',{'device':data.get('device')},timeout=8)
     if op=='connect':
         value=api(config,'admin/remote/native-open',{'device':data.get('device'),'files':data.get('files') is True},timeout=8)
-        target=reachable(value['addresses']);exe=component()
+        target=reachable(value['addresses'],value.get('port',21118))
+        if value.get('provider')=='vnc':
+            from vnc_client import launch
+            return launch(dict(value,target=target))
+        exe=component()
         try:subprocess.Popen([str(exe),'--file-transfer' if value['files'] else '--connect',target,'--password',value['password']],cwd=exe.parent,close_fds=True)
         except Exception:raise ValueError('No se pudo abrir la ventana del componente nativo.') from None
         return {'ok':True,'message':'Se abrió el cliente nativo para '+value['name']+'. Revisa su ventana para confirmar la conexión.'}
