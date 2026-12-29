@@ -16,8 +16,8 @@ public final class VncViewerActivity extends Activity {
  private WebView web;private Bridge bridge;
  @Override public void onCreate(Bundle state){super.onCreate(state);try{
   String host=getIntent().getStringExtra("host"),password=getIntent().getStringExtra("password");int port=getIntent().getIntExtra("port",5900);getIntent().removeExtra("password");
-  if(host==null||!host.matches("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}")||port<1||port>65535||password==null||password.length()<8)throw new Exception("Destino VNC inválido.");
-  bridge=new Bridge(host,port,password.substring(0,8));web=new WebView(this);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);web.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);web.getSettings().setSaveFormData(false);web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;}});setContentView(web);web.loadUrl(bridge.url());
+  if(host==null||!host.matches("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}")||port<1||port>65535||password==null||password.length()<4)throw new Exception("Destino VNC inválido.");
+  bridge=new Bridge(host,port,password.substring(0,Math.min(8,password.length())));web=new WebView(this);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);web.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);web.getSettings().setSaveFormData(false);web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;}});setContentView(web);web.loadUrl(bridge.url());
  }catch(Exception error){TextView t=new TextView(this);t.setText("No se pudo abrir VNC. "+error.getMessage());setContentView(t);}}
  @Override protected void onDestroy(){if(web!=null){web.stopLoading();web.loadUrl("about:blank");web.destroy();}if(bridge!=null)bridge.close();super.onDestroy();}
  final class Bridge implements Closeable {

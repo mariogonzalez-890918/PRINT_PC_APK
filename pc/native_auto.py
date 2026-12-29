@@ -40,7 +40,14 @@ def begin(home,sid,force=False):
     if read_json(home/'agent/native-auto-disabled.json').get('disabled'):return {'state':'disabled','message':'Se conserva el soporte desactivado por el usuario.'}
     state=native.read_sealed(state_path,native.HOST_ENTROPY)
     if state and state.get('device')!=config.get('id'):return {'state':'blocked','message':'La configuración nativa pertenece a otra vinculación; no se modificó.'}
-    if state and state.get('provider')!='vnc':
+    if not state or not state.get('ready'):
+        from realvnc_client import inspect
+        if inspect()['detected']:
+            status=api(config,'client/native-status',timeout=6)
+            if not status.get('supports_realvnc'):return {'state':'waiting_server','message':'Actualiza primero el servidor a 1.1.2 para vincular RealVNC sin pedir contraseña VNC.'}
+            if status.get('registered'):return {'state':'previous','message':'Se conserva el registro anterior. Retíralo en la consola antes de cambiar el proveedor a RealVNC.'}
+            return native.adopt_realvnc(home,config)
+    if state and state.get('provider') not in ('vnc','realvnc'):
         if existing_provider():return {'state':'external','message':'Se conserva el servidor VNC existente. Puedes vincularlo desde Opciones avanzadas sin cambiar su configuración.'}
         status=api(config,'client/native-status',timeout=6)
         if not status.get('supports_vnc'):return {'state':'waiting_server','message':'Actualiza primero el servidor para habilitar VNC.'}

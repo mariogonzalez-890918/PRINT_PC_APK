@@ -19,9 +19,10 @@ class AutoTest(unittest.TestCase):
         self.component=patch.object(auto.vnc,'component',return_value=Path('synthetic-component.exe'));self.component.start()
         self.acl=patch.object(native,'command',return_value='');self.mock_acl=self.acl.start()
         self.existing=patch.object(auto,'existing_provider',return_value=False);self.existing.start()
+        self.real=patch('realvnc_client.inspect',return_value={'detected':False,'authentication':'unknown'});self.real.start()
         self.suspend=[]
     def tearDown(self):
-        self.component.stop();self.acl.stop();self.existing.stop();fixtures.RemoteSupportTest.tearDown(self)
+        self.real.stop();self.component.stop();self.acl.stop();self.existing.stop();fixtures.RemoteSupportTest.tearDown(self)
     def begin(self):return auto.begin(self.home,'S-1-5-21-1-2-3-1001')
     def test_full_auto_flow_keeps_tokens_out_of_elevation_and_preserves_existing_password(self):
         result=self.begin();self.assertEqual(result['state'],'needs_setup');path=Path(result['job']);value=auto.job(path)

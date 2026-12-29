@@ -55,7 +55,7 @@ def status(service,device,b):
     return {'ok':True}
 def fleet(service):
     with service.db() as db:
-        rows=[dict(r) for r in db.execute('''SELECT d.id,d.name,d.branch,d.enabled,d.seen,v.version,v.architecture,v.capable,v.server_host,v.os_name,
+        rows=[dict(r) for r in db.execute('''SELECT d.id,d.name,d.branch,d.enabled,d.seen,v.version,v.architecture,v.capable,v.server_host,v.os_name,v.seen AS update_seen,
         (SELECT status FROM managed_updates u WHERE u.device=d.id ORDER BY created DESC LIMIT 1) AS update_status,
         (SELECT message FROM managed_updates u WHERE u.device=d.id ORDER BY created DESC LIMIT 1) AS update_message
         FROM devices d LEFT JOIN device_versions v ON v.device=d.id WHERE d.role='pc' ORDER BY d.branch,d.name''')]

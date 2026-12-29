@@ -17,7 +17,7 @@ class VncDirectoryTest(baseline.NativeTest):
   self.assertEqual(200,self.register_vnc()[0]);status,value=self.request('admin/remote/native-open',{'device':self.pc['id']});self.assertEqual(status,200);self.assertEqual(value['port'],5900);self.assertEqual(value['provider'],'vnc')
   _,fleet=self.request('admin/remote/native-fleet');self.assertNotIn('fixture8',json.dumps(fleet));self.assertEqual(200,self.request('client/native-status',token=self.pc['token'])[0])
  def test_credentials_do_not_rotate_silently(self):
-  self.assertEqual(200,self.register_vnc()[0]);self.assertEqual(400,self.register_vnc(password='another8')[0]);self.assertEqual(400,self.register_vnc(password='short')[0]);self.assertEqual(400,self.register_vnc(password='áfixture')[0])
+  self.assertEqual(200,self.register_vnc()[0]);self.assertEqual(400,self.register_vnc(password='another8')[0]);self.assertEqual(400,self.register_vnc(password='abc')[0]);self.assertEqual(400,self.register_vnc(password='áfixture')[0])
  def test_legacy_default_and_vnc_migration_keep_credential(self):
   secret='synthetic-existing-device-credential';self.assertEqual(200,self.request('client/native-register',{'addresses':['26.18.148.50'],'password':secret,'version':'old'},self.pc['token'])[0]);self.assertEqual(200,self.register_vnc(password=secret)[0]);_,value=self.request('admin/remote/native-open',{'device':self.pc['id']});self.assertEqual(5900,value['port']);self.assertEqual(secret,value['password'])
  def test_native_schema_remains_compatible_with_previous_five_column_insert(self):

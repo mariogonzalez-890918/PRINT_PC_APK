@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
     private LinearLayout root,content;
     private TextView notice,fileLabel;
     private Button printButton;
+    private AppUpdates appUpdates;
     private Spinner pcSpinner,printerSpinner,scaleSpinner,paperSpinner,colorSpinner;
     private EditText copies;
     private JSONArray allPrinters=new JSONArray();
@@ -71,6 +72,7 @@ public class MainActivity extends Activity {
         notice=text("",14,INK,false);notice.setPadding(0,dp(12),0,dp(12));notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);root.addView(notice);
         button(root,"Leer QR de inventario",()->startActivity(new Intent(this,QrReaderActivity.class)));
         button(root,"Soporte técnico · TI",()->startActivity(new Intent(this,TechnicalSupportActivity.class)));
+        appUpdates=new AppUpdates(this,root);
         ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);scroll.addView(content);
         TextView credits=text("Aplicaciones gestionadas, desarrolladas y administradas por Área de TI GMP · sistemas@grupomipan.com",12,GRAY,false);credits.setPadding(0,dp(10),0,0);android.text.util.Linkify.addLinks(credits,android.text.util.Linkify.EMAIL_ADDRESSES);root.addView(credits);
@@ -237,13 +239,13 @@ public class MainActivity extends Activity {
         return new JSONObject().put("platform","Android").put("summary",summary).put("components",components).put("errors",new JSONArray().put("Android limita el acceso a identificadores y detalle físico de componentes; se reportan los datos disponibles sin permisos adicionales."));
     }
     private void pollInventory(boolean manual) throws Exception{
-        JSONObject heartbeat=api("client/heartbeat",new JSONObject());String requestId=heartbeat.optString("inventory_request","");if("null".equals(requestId))requestId="";
+        JSONObject heartbeat=api("client/heartbeat",new JSONObject());if(appUpdates!=null)appUpdates.observeServer(heartbeat.optString("app_release",""));String requestId=heartbeat.optString("inventory_request","");if("null".equals(requestId))requestId="";
         if(manual||!requestId.isEmpty()){
             JSONObject body=new JSONObject().put("inventory",androidInventory());if(!requestId.isEmpty())body.put("request",requestId);
             api("client/inventory",body);runOnUiThread(()->say("Inventario del equipo enviado al administrador."));
         }
     }
-    @Override protected void onResume(){super.onResume();PendingPrintJob.schedule(this);monitor.postDelayed(monitorTask,10000);}
+    @Override protected void onResume(){super.onResume();PendingPrintJob.schedule(this);if(appUpdates!=null)appUpdates.check(false);monitor.postDelayed(monitorTask,10000);}
     @Override protected void onPause(){monitor.removeCallbacks(monitorTask);super.onPause();}
-    @Override protected void onDestroy(){monitor.removeCallbacks(monitorTask);worker.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){monitor.removeCallbacks(monitorTask);if(appUpdates!=null)appUpdates.close();worker.shutdown();super.onDestroy();}
 }

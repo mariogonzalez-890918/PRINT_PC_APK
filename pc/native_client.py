@@ -104,6 +104,11 @@ def disable(home):
     config=json.loads(config_path.read_text('utf-8')) if config_path.exists() else {}
     atomic_json(home/'agent/native-auto-disabled.json',{'device':config.get('id'),'disabled':True})
     host=read_sealed(home/'agent/native-host.bin',HOST_ENTROPY)
+    if host and host.get('provider')=='realvnc':
+        if config:
+            from agent import api
+            api(config,'client/native-auto-status',{'state':'disabled'},timeout=4)
+        return {'ok':True,'message':'RealVNC retirado del acceso desde PRINTER-TAB. Su servicio y sus sesiones se administran en RealVNC; no se modificó su configuración.'}
     if host and host.get('provider')=='vnc':
         from vnc_client import helper
         helper('disable',host['password'])
@@ -135,16 +140,40 @@ def reachable(ips,port=21118):
     raise ValueError('No se puede llegar al componente nativo. Verifica que ambos equipos compartan LAN o VPN y que esté preparado el puerto 21118.')
 
 
+def adopt_realvnc(home,config=None):
+    from agent import api
+    from realvnc_client import inspect
+    if not inspect()['detected']:raise ValueError('No se detectó RealVNC Server en esta PC.')
+    path=home/'agent/agent.json'
+    if config is None:
+        if not path.exists():raise ValueError('Vincula primero esta PC.')
+        config=json.loads(path.read_text('utf-8'))
+    status=api(config,'client/native-status',timeout=6)
+    if not status.get('supports_realvnc'):raise ValueError('Actualiza primero el servidor a 1.1.2 para registrar RealVNC sin contraseña.')
+    if config.get('server_id') and status['server_id']!=config['server_id']:raise ValueError('El servidor cambió.')
+    state={'device':config['id'],'server_id':status['server_id'],'provider':'realvnc','version':'RealVNC existente','addresses':local_addresses(),'ready':True,'external':True}
+    api(config,'client/native-register',state,timeout=8)
+    current=read_sealed(home/'agent/native-host.bin',HOST_ENTROPY)
+    if current and current.get('provider')!='realvnc' and not (home/'agent/native-host-before-realvnc.bin').exists():write_sealed(home/'agent/native-host-before-realvnc.bin',current,HOST_ENTROPY)
+    write_sealed(home/'agent/native-host.bin',state,HOST_ENTROPY)
+    (home/'agent/native-auto-disabled.json').unlink(missing_ok=True)
+    return {'state':'ready','ok':True,'message':'RealVNC existente vinculado. No se creó ni se pidió una contraseña VNC; el acceso se resuelve en tu visor habitual.'}
+
+
 def bridge(home,data):
     from agent import api
     from network_config import normalize_url
     from transport import verify
     op=data.get('action');cache=home/'native-operator.bin'
+    if op=='inspect-vnc':
+        from realvnc_client import inspect
+        return inspect()
+    if op=='adopt-realvnc':return adopt_realvnc(home)
     if op=='adopt-vnc':
         config_path=home/'agent/agent.json'
         if not config_path.exists():raise ValueError('Vincula primero esta PC.')
         config=json.loads(config_path.read_text('utf-8'));secret=data.get('password','')
-        if not isinstance(secret,str) or len(secret)!=8 or not secret.isascii() or any(ord(c)<33 for c in secret):raise ValueError('Escribe los 8 caracteres de la contraseña VNC existente.')
+        if not isinstance(secret,str) or not 4<=len(secret)<=8 or not secret.isascii() or any(ord(c)<33 for c in secret):raise ValueError('Escribe de 4 a 8 caracteres de tu contraseña VNC existente.')
         status=api(config,'client/native-status',timeout=6)
         if not status.get('supports_vnc'):raise ValueError('Actualiza primero el servidor.')
         if config.get('server_id') and status['server_id']!=config['server_id']:raise ValueError('El servidor cambió.')
@@ -177,6 +206,9 @@ def bridge(home,data):
     if op=='connect':
         value=api(config,'admin/remote/native-open',{'device':data.get('device'),'files':data.get('files') is True},timeout=8)
         target=reachable(value['addresses'],value.get('port',21118))
+        if value.get('provider')=='realvnc':
+            from realvnc_client import launch
+            return launch(dict(value,target=target))
         if value.get('provider')=='vnc':
             from vnc_client import launch
             return launch(dict(value,target=target))

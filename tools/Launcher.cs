@@ -280,6 +280,7 @@ class PrintPanel : Form {
         var p=new Process {StartInfo=Command(mode),EnableRaisingEvents=true};
         p.OutputDataReceived+=(s,e)=>{if(e.Data!=null)Append(e.Data);};p.ErrorDataReceived+=(s,e)=>{if(e.Data!=null)Append(e.Data);};
         p.Exited+=(s,e)=>{if(!IsDisposed)BeginInvoke(new Action(()=>{Append((mode=="hub"?"Servidor":"Agente")+" detenido.");UpdateState();}));};
+        if(mode=="agent")p.StartInfo.EnvironmentVariables["PRINTER_TAB_PANEL_UPDATER"]="1";
         p.Start();p.StandardInput.Close();p.BeginOutputReadLine();p.BeginErrorReadLine();return p;
     }
     async Task StartHub() {
@@ -391,18 +392,29 @@ class PrintPanel : Form {
         exiting=true;updateTimer.Stop();tray.Visible=false;tray.Dispose();Close();
     }
     async Task CheckManagedUpdate(){
-        if(!ready||working||updating||Running(hub)||!Running(agent)||OwnedForms.Length>0)return;
-        updating=true;
-        try{
-            var data=json.Deserialize<Dictionary<string,object>>(await Bridge("update-ready"));
-            if(!data.ContainsKey("ready")||!(bool)data["ready"]||working||OwnedForms.Length>0||Running(hub)||!Running(agent))return;
+        if(!ready||working||updating||Running(hub)||!agentConfigured)return;
+        updating=true;string failure=null;
+        try{await ApplyManagedUpdate();}catch(Exception error){failure=error.Message;Append("Actualización pendiente: "+failure);}
+        if(failure!=null){try{await Bridge("update-apply-status",new{status="error",message=failure});}catch{}}
+        updating=false;
+    }
+    async Task ApplyManagedUpdate(){
+            int checkedAgent=Running(agent)?agent.Id:0;
+            var data=json.Deserialize<Dictionary<string,object>>(await Bridge("update-poll",new{ui_busy=OwnedForms.Length>0,agent_pid=checkedAgent}));
+            if((Running(agent)?agent.Id:0)!=checkedAgent)return;
+            if(working||OwnedForms.Length>0){await Bridge("update-poll",new{ui_busy=true,agent_pid=Running(agent)?agent.Id:0});return;}
+            if(!data.ContainsKey("ready")||!(bool)data["ready"]||Running(hub))return;
+            working=true;Enabled=false;UseWaitCursor=true;
+            try{
             string installer=Convert.ToString(data["installer"]),folder=Path.GetDirectoryName(installer),helper=Path.Combine(folder,"UpdateApply.exe");
             File.Copy(Path.Combine(root,"UpdateApply.exe"),helper,true);
-            string arguments="\""+installer+"\" "+Convert.ToString(data["sha256"])+" "+Process.GetCurrentProcess().Id+" \""+Path.Combine(root,"PRINTER-TAB.exe")+"\"";
+            string arguments="\""+installer+"\" "+Convert.ToString(data["sha256"])+" "+Process.GetCurrentProcess().Id+" \""+Path.Combine(root,"PRINTER-TAB.exe")+"\" "+(checkedAgent>0?"agent":"panel");
+            await Bridge("update-apply-status",new{status="installing"});
             Process.Start(new ProcessStartInfo(helper,arguments){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=folder});
             exiting=true;updateTimer.Stop();if(Running(agent)){agent.Kill();agent.WaitForExit(5000);}tray.Visible=false;tray.Dispose();Close();
-        }catch(Exception error){Append("Actualización pendiente: "+error.Message);}finally{updating=false;}
+            }finally{if(!exiting&&!IsDisposed){working=false;Enabled=true;UseWaitCursor=false;}}
     }
+
     void Stop(string mode){var p=mode=="hub"?hub:agent;if(!Running(p))return;if(MessageBox.Show(this,"¿Detener "+(mode=="hub"?"el servidor":"la recepción de impresiones")+"? Revisa los trabajos en curso antes de volver a enviarlos.","PRINTER-TAB",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes){p.Kill();p.WaitForExit(3000);UpdateState();}}
     void ExitPanel(){if((Running(hub)||Running(agent))&&MessageBox.Show(this,"Al salir se detendrán el servidor y el agente iniciados desde este panel. ¿Salir?","PRINTER-TAB",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;exiting=true;if(Running(hub))hub.Kill();if(Running(agent))agent.Kill();tray.Visible=false;tray.Dispose();Close();}
     string[] Dialog(string title,string[] labels,string[] values,bool[] passwords) {

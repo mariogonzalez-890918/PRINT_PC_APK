@@ -7,7 +7,7 @@ def check(root,version):
     lines=[line.strip() for line in config.read_text('utf-8-sig').splitlines() if line.strip() and not line.lstrip().startswith('#')]
     if '..\\pc' not in lines or 'import site' not in lines:raise ValueError('La configuración de Python no incluye la carpeta pc y las dependencias.')
     if pc not in [pathlib.Path(p).resolve() for p in sys.path]:raise ValueError('Python no cargó la ruta de módulos de PRINTER-TAB.')
-    for name in ('hub','agent','ti_qr','managed_updates','native_auto','vnc_client','native_support','openpyxl','qrcode'):
+    for name in ('hub','agent','ti_qr','managed_updates','native_auto','vnc_client','native_support','panel_updates','realvnc_client','openpyxl','qrcode'):
         module=importlib.import_module(name);location=pathlib.Path(module.__file__).resolve()
         if not location.is_relative_to(root):raise ValueError('Dependencia ajena al paquete: '+name)
     actual=importlib.import_module('version').VERSION

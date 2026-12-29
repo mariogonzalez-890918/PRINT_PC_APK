@@ -23,9 +23,15 @@ class Directory:
         initialize(self.service)
     def register(self,device,body):
         ips=addresses(body.get('addresses'));password=body.get('password');version=body.get('version','');provider=body.get('provider','rustdesk')
-        if provider not in ('vnc','rustdesk'):raise ValueError('Proveedor de soporte inválido.')
-        if not isinstance(password,str) or not (8 if provider=='vnc' else 12)<=len(password)<=128 or any(ord(c)<32 for c in password):raise ValueError('La contraseña del componente debe tener de 12 a 128 caracteres.')
-        if provider=='vnc' and (not password.isascii() or any(ord(c)<33 for c in password)):raise ValueError('Usa una credencial VNC ASCII de al menos 8 caracteres, sin espacios.')
+        if provider not in ('vnc','rustdesk','realvnc'):raise ValueError('Proveedor de soporte inválido.')
+        if provider=='realvnc':
+            if password not in (None,''):raise ValueError('No envíes contraseñas de Windows o RealVNC a este registro.')
+            with self.service.db() as db:owner=db.execute('SELECT role FROM devices WHERE id=?',(device,)).fetchone()
+            if not owner or owner['role']!='pc':raise ValueError('Este registro RealVNC corresponde a una PC.')
+            password=''
+        else:
+            if not isinstance(password,str) or not (4 if provider=='vnc' else 12)<=len(password)<=128 or any(ord(c)<32 for c in password):raise ValueError('La contraseña del componente no cumple el formato requerido.')
+            if provider=='vnc' and (not password.isascii() or any(ord(c)<33 for c in password)):raise ValueError('Usa una credencial VNC ASCII de al menos 4 caracteres, sin espacios.')
         if not isinstance(version,str) or len(version)>40:raise ValueError('Versión del componente inválida.')
         with self.service.db() as db:
             existing=db.execute('SELECT * FROM native_endpoints WHERE device=?',(device,)).fetchone()
@@ -48,7 +54,7 @@ class Directory:
         if not row or not row['enabled'] or row['preparation_state']=='disabled':raise ValueError('El soporte de este equipo está pendiente o desactivado; revisa su estado de preparación automática.')
         if files and row['provider']=='vnc' and row['role']!='pc':raise ValueError('El control VNC de tablets está disponible; la transferencia de archivos con este visor aún no está integrada para Android.')
         self.support.audit('',device,user['email'],'native_files' if files else 'native_open','Autorización para abrir el componente nativo LAN/VPN; no confirma conexión.')
-        return {'device':device,'name':row['name'],'addresses':addresses(json.loads(row['addresses'])),'password':protect(row['secret'],self.entropy,True).decode(),'files':files,'port':5900 if row['provider']=='vnc' else 21118,'provider':row['provider']}
+        return {'device':device,'name':row['name'],'addresses':addresses(json.loads(row['addresses'])),'password':protect(row['secret'],self.entropy,True).decode(),'files':files,'port':5900 if row['provider'] in ('vnc','realvnc') else 21118,'provider':row['provider']}
     def remove(self,user,device):
         with self.service.db() as db:
             db.execute('DELETE FROM native_endpoints WHERE device=?',(device,));db.execute('DELETE FROM native_transports WHERE device=?',(device,))
@@ -56,7 +62,7 @@ class Directory:
         return {'ok':True}
     def setup_status(self,device):
         with self.service.db() as db:row=db.execute('SELECT 1 FROM native_endpoints WHERE device=?',(device,)).fetchone()
-        return {'registered':bool(row),'server_id':self.service.server_id(),'auto_setup':True,'supports_vnc':True,'device':device}
+        return {'registered':bool(row),'server_id':self.service.server_id(),'auto_setup':True,'supports_vnc':True,'supports_realvnc':True,'device':device}
     def preparation(self,device,body):
         state=body.get('state')
         if state not in ('awaiting_admin','installing','cancelled','error','ready','disabled'):raise ValueError('Estado de preparación inválido.')

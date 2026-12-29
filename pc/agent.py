@@ -19,7 +19,7 @@ def api(config, path, body=None, binary=False, timeout=35):
     data = json.dumps(body).encode() if body is not None else None
     try:
         from transport import request,learn
-        retry_safe=body is None or path in ('pc/heartbeat','pc/update-status','client/heartbeat','pc/finish','pc/inventory','client/inventory','pc/remote/poll','pc/remote-task/finish')
+        retry_safe=body is None or path in ('pc/heartbeat','pc/update-poll','pc/update-status','client/heartbeat','pc/finish','pc/inventory','client/inventory','pc/remote/poll','pc/remote-task/finish')
         result=request(config,path,data,{'Authorization':'Bearer '+config.get('token',''), 'Content-Type':'application/json'},timeout,retry_safe)
         if binary:return result
         result=json.loads(result);learn(config,result);return result
@@ -199,7 +199,7 @@ def run(home, interactive=True):
                 atomic_json(path,config)
                 remote_worker.start(response.get('remote_session'),config)
                 update=response.get('update')
-                if update and update['id']!=failed_update and update_future is None and update_record is None and not update_heartbeat(home)['server_host']:
+                if os.environ.get('PRINTER_TAB_PANEL_UPDATER')!='1' and update and update['id']!=failed_update and update_future is None and update_record is None and not update_heartbeat(home)['server_host']:
                     api(config,'pc/update-status',{'id':update['id'],'status':'downloading','message':'Descargando versión oficial por HTTPS y verificando SHA256.'})
                     update_future=update_pool.submit(stage,home,dict(config),dict(update));update_id=update['id']
                 requested=response.get('inventory_request')
@@ -243,6 +243,9 @@ def run(home, interactive=True):
                     api(config,'pc/update-status',{'id':update_record['id'],'status':'ready','message':'Esperando que el panel cierre de forma segura para instalar.'})
                 else:api(config,'pc/update-status',{'id':update_record['id'],'status':'deferred','message':message})
                 time.sleep(5);continue
+            if os.environ.get('PRINTER_TAB_PANEL_UPDATER')=='1':
+                from panel_updates import agent_pause
+                if agent_pause(home,windows_broker if windows_server is not None else None):time.sleep(1);continue
             job = api(config,'pc/claim',{})['job']
             if job:
                 report = {'id':job['id'],'status':'unknown',

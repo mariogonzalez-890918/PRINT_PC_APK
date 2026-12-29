@@ -594,7 +594,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.respond({'error':'Demasiados intentos incorrectos. Espera un minuto antes de volver a intentar.'},429)
             return
         if method=='GET' and path=='/api/health':
-            self.respond({'service':'PRINTER-TAB','version':'1.1.1','server_id':s.server_id(),'ready':bool(s.owner_email())})
+            self.respond({'service':'PRINTER-TAB','version':'1.1.2','server_id':s.server_id(),'ready':bool(s.owner_email())})
             return
         if method=='POST' and path in ('/api/admin/backup-preview','/api/admin/backup-restore'):
             if self.principal['role']!='administrador':raise PermissionError('Solo Superadministrador puede restaurar respaldos.')
@@ -829,6 +829,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 support=manager(s);support.report(pc,b.get('remote_capable',False),admin_capable=b.get('remote_admin_capable'))
                 self.respond({'ok':True,'inventory_request':s.pending_inventory(pc),'update':pending(s,pc),'remote_session':support.hint(pc),'_connection':s.connection_info(self.server.server_port)})
                 return
+            if method=='POST' and path=='/api/pc/update-poll':
+                from managed_updates import report_version,pending
+                b=self.body_json(4096);report_version(s,pc,b)
+                self.respond({'ok':True,'update':pending(s,pc),'_connection':s.connection_info(self.server.server_port)});return
             if method=='POST' and path=='/api/pc/update-status':
                 from managed_updates import status
                 self.respond(status(s,pc,self.body_json()));return
@@ -859,7 +863,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if method=='POST' and path=='/api/client/heartbeat':
                 self.body_json()
                 with s.db() as db:db.execute('UPDATE devices SET seen=? WHERE id=?',(time.time(),tablet))
-                self.respond({'ok':True,'inventory_request':s.pending_inventory(tablet),'_connection':s.connection_info(self.server.server_port)})
+                from version import VERSION as app_release
+                self.respond({'ok':True,'inventory_request':s.pending_inventory(tablet),'app_release':app_release,'_connection':s.connection_info(self.server.server_port)})
                 return
             if method=='POST' and path=='/api/client/inventory':
                 b=self.body_json(600*1024)

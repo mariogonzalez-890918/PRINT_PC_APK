@@ -15,8 +15,8 @@ using Microsoft.Win32;
 static class VncTools {
     static RegistryView View {get{return Environment.Is64BitProcess?RegistryView.Registry64:RegistryView.Registry32;}}
     static byte[] Encoded(string password){
-        if(password==null||password.Length<8)throw new Exception("Credencial VNC incompleta.");
-        byte[] block=Encoding.ASCII.GetBytes(password.Substring(0,8));
+        if(password==null||password.Length<4)throw new Exception("Credencial VNC incompleta.");
+        byte[] block=new byte[8];Encoding.ASCII.GetBytes(password.Substring(0,Math.Min(8,password.Length))).CopyTo(block,0);
         using(var des=DES.Create()){des.Mode=CipherMode.ECB;des.Padding=PaddingMode.None;des.Key=new byte[]{232,74,214,96,196,114,26,224};using(var crypt=des.CreateEncryptor())return crypt.TransformFinalBlock(block,0,8);}
     }
     static string Hash(string password){using(var sha=SHA256.Create())return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(password)));}
@@ -45,7 +45,7 @@ static class VncTools {
                 if(mode!="--vnc-configure")return 1;
                 using(var key=machine.CreateSubKey(@"SOFTWARE\TightVNC\Server",RegistryKeyPermissionCheck.ReadWriteSubTree,RegistryOptions.None,SecretAcl())){
                     key.SetValue("Password",Encoded(password),RegistryValueKind.Binary);
-                    key.SetValue("ControlPassword",Encoded(password.Substring(password.Length-8)),RegistryValueKind.Binary);
+                    key.SetValue("ControlPassword",Encoded(password.Length>=8?password.Substring(password.Length-8):password),RegistryValueKind.Binary);
                     foreach(var pair in new Dictionary<string,int>{{"UseVncAuthentication",1},{"UseControlAuthentication",1},{"AcceptRfbConnections",0},{"AcceptHttpConnections",0},{"RfbPort",5900},{"LoopbackOnly",0},{"AllowLoopback",1},{"RunControlInterface",1},{"QueryTimeout",0},{"AlwaysShared",1},{"DisconnectClients",0}})key.SetValue(pair.Key,pair.Value,RegistryValueKind.DWord);
                 }
                 using(var marker=machine.CreateSubKey(@"SOFTWARE\PRINTER-TAB\VNC",RegistryKeyPermissionCheck.ReadWriteSubTree,RegistryOptions.None,SecretAcl()))marker.SetValue("CredentialBinding",Hash(password));
